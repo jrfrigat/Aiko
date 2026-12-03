@@ -419,6 +419,44 @@
                     <LeadingIcon><FlareIconView Value="@MaterialDesign3Icons.Regular.Forum" /></LeadingIcon>
                     <ChildContent>
                         <FlareStack Gap="FlareSpacing.Medium">
+                            @* The console sits above the feed: notes are shown newest first, so a new one lands
+                               directly under the box it was typed in. Nothing is launched from here - the daemon
+                               records work and the agent runs in the user's terminal - so the chips fill the box
+                               instead of pretending to run something. *@
+                            <FlareStack Class="aiko-tile" Gap="FlareSpacing.XSmall">
+                                <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall">
+                                    <FlareIconView Value="@MaterialDesign3Icons.Regular.Terminal" Color="FlareColor.Primary" />
+                                    <FlareText Element="span" Typo="TypographyScale.LabelSmall" Weight="FontWeight.SemiBold">
+                                        @Loc.Get("LeaveTaskNote")
+                                    </FlareText>
+                                </FlareStack>
+                                <AikoField Label="@Loc.Get("TaskNote")"
+                                           Value="@_commentBody"
+                                           ValueChanged="value => _commentBody = value"
+                                           Rows="3"
+                                           Hint="@Loc.Get("TaskNoteHint")" />
+                                <FlareStack Row="true" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.Small" Wrap="true">
+                                    <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall" Wrap="true">
+                                        @foreach (var command in PromptShortcuts)
+                                        {
+                                            var shortcut = command;
+                                            <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                                                         OnClick="() => _commentBody = AppendPrompt(_commentBody, shortcut)">
+                                                <ChildContent>@shortcut</ChildContent>
+                                            </FlareButton>
+                                        }
+                                    </FlareStack>
+                                    <FlareButton Variant="ButtonVariant.Filled"
+                                                 Size="ButtonSize.Sm"
+                                                 Disabled="@(string.IsNullOrWhiteSpace(_commentBody))"
+                                                 Loading="@_postingComment"
+                                                 OnClick="PostCommentAsync">
+                                        <LeadingIcon><FlareIconView Value="@MaterialDesign3Icons.Regular.Send" /></LeadingIcon>
+                                        <ChildContent>@Loc.Get("Comment")</ChildContent>
+                                    </FlareButton>
+                                </FlareStack>
+                            </FlareStack>
+
                             @if (_loadingDiscussion)
                             {
                                 @* The feed's own shape while it is read: one panel per note, which is what the
@@ -488,43 +526,6 @@
                                     </FlarePaper>
                                 }
                             }
-
-                            @* The console: a note, and the commands an agent understands. Nothing is launched
-                               from here - the daemon records work and the agent runs in the user's terminal -
-                               so the chips fill the box instead of pretending to run something. *@
-                            <FlareStack Class="aiko-tile" Gap="FlareSpacing.XSmall">
-                                <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall">
-                                    <FlareIconView Value="@MaterialDesign3Icons.Regular.Terminal" Color="FlareColor.Primary" />
-                                    <FlareText Element="span" Typo="TypographyScale.LabelSmall" Weight="FontWeight.SemiBold">
-                                        @Loc.Get("LeaveTaskNote")
-                                    </FlareText>
-                                </FlareStack>
-                                <AikoField Label="@Loc.Get("TaskNote")"
-                                           Value="@_commentBody"
-                                           ValueChanged="value => _commentBody = value"
-                                           Rows="3"
-                                           Hint="@Loc.Get("TaskNoteHint")" />
-                                <FlareStack Row="true" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.Small" Wrap="true">
-                                    <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall" Wrap="true">
-                                        @foreach (var command in PromptShortcuts)
-                                        {
-                                            var shortcut = command;
-                                            <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
-                                                         OnClick="() => _commentBody = AppendPrompt(_commentBody, shortcut)">
-                                                <ChildContent>@shortcut</ChildContent>
-                                            </FlareButton>
-                                        }
-                                    </FlareStack>
-                                    <FlareButton Variant="ButtonVariant.Filled"
-                                                 Size="ButtonSize.Sm"
-                                                 Disabled="@(string.IsNullOrWhiteSpace(_commentBody))"
-                                                 Loading="@_postingComment"
-                                                 OnClick="PostCommentAsync">
-                                        <LeadingIcon><FlareIconView Value="@MaterialDesign3Icons.Regular.Send" /></LeadingIcon>
-                                        <ChildContent>@Loc.Get("Comment")</ChildContent>
-                                    </FlareButton>
-                                </FlareStack>
-                            </FlareStack>
                         </FlareStack>
                     </ChildContent>
                 </FlareTab>

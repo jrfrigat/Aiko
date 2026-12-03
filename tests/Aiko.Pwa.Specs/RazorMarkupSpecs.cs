@@ -1173,6 +1173,23 @@ public sealed class RazorMarkupSpecs
         Metadata: new Dictionary<string, string>(StringComparer.Ordinal));
 
     [Fact]
+    public void The_comment_box_sits_above_the_newest_first_feed()
+    {
+        var root = FindRepositoryRoot();
+        var inspector = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "CardInspector.razor"));
+
+        // A new note is shown at the top of the feed, so the box that writes it is written above the feed:
+        // typing no longer means scrolling to the bottom of the discussion first.
+        var input = inspector.IndexOf("LeaveTaskNote", StringComparison.Ordinal);
+        var feed = inspector.IndexOf("_discussion.OrderByDescending", StringComparison.Ordinal);
+        Assert.True(input >= 0 && feed >= 0, "The discussion input and its feed should both be in the tab.");
+        Assert.True(
+            input < feed,
+            "The note box is written before the newest-first feed, so a new note lands directly under it.");
+    }
+
+    [Fact]
     public void A_discussion_note_is_rendered_as_sanitized_markdown_that_scrolls_inside_the_note()
     {
         var root = FindRepositoryRoot();
