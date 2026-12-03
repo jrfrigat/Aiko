@@ -337,7 +337,8 @@ internal sealed class CardTools(
 
     [McpServerTool(Name = "aiko_update_card", Title = "Update Aiko card")]
     [Description(
-        "Updates an existing card using optimistic revision control. Does not change the stage: use aiko_move_card for that.")]
+        "Updates an existing card using optimistic revision control. Does not change the stage: use aiko_move_card "
+        + "for that. Pass projectId to update a linked project's card.")]
     public async Task<string> UpdateCardAsync(
         [Description("Card id.")]
         string cardId,
@@ -369,11 +370,24 @@ internal sealed class CardTools(
         [Optional] string? requirementsReason,
         [Description("Who is writing, for example the agent adapter id; left out, the note is signed 'agent'.")]
         [Optional] string? author,
+        [Description(
+            "Update the card in this linked project instead of the current project, by its id or handle. Left "
+            + "out, the card is updated in the current project.")]
+        [Optional] string? projectId,
+        [Description(
+            "Set true only after the user agreed to the update, when the current project's policy is 'ask'.")]
+        [Optional] bool? userConfirmed,
         [Optional] bool? fullCard,
         CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ownPriority);
-        var reference = new CardReference(GetProjectId(), cardId);
+        var (current, target, cross) = await ResolveTargetAsync(projectId, cancellationToken);
+        if (cross)
+        {
+            await EnsureCrossProjectWriteAsync(current, target, userConfirmed == true, cancellationToken);
+        }
+
+        var reference = new CardReference(target.Id, cardId);
         var existing = await cards.FindAsync(reference, cancellationToken)
             ?? throw new KeyNotFoundException($"Card '{cardId}' was not found.");
 
@@ -408,11 +422,19 @@ internal sealed class CardTools(
             Metadata = metadata
         };
         await cards.SaveAsync(updated, expectedRevision, cancellationToken);
+        var origin = cross
+            ? new CardOrigin(
+                current.Id,
+                null,
+                string.IsNullOrWhiteSpace(author) ? null : author.Trim(),
+                DateTimeOffset.UtcNow)
+            : null;
         await ExplainRequirementsChangeAsync(
             updated,
             requirementsBefore,
             requirementsReason,
             author,
+            origin,
             cancellationToken);
         return CardAnswer.For(updated, fullCard == true, "reference", "revision", "title", "size", "ownPriority");
     }
@@ -429,6 +451,7 @@ internal sealed class CardTools(
         string? before,
         string? reason,
         string? author,
+        CardOrigin? origin,
         CancellationToken cancellationToken)
     {
         if (Card.RequirementsChangeNote(before, updated.Requirements, reason) is not { } note)
@@ -442,7 +465,7 @@ internal sealed class CardTools(
                 updated.Reference,
                 string.IsNullOrWhiteSpace(author) ? "agent" : author,
                 note,
-                origin: null,
+                origin,
                 cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

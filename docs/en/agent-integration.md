@@ -275,7 +275,7 @@ over is therefore the same address the UI links to itself, not a second form of 
 | Create a card of any type the project defines | `/aiko-create <type> <description>`, `/aiko-create-<type>` | `aiko_create_card`, `aiko_create_card_in_project`, `aiko_estimate_card` | Board - *Create card* |
 | Create a sub-card under a card | `/aiko-create-sub <parentCardId> <type> <description>` | `aiko_create_card`, `aiko_link_cards`, `aiko_estimate_card` | Board - *Create card*, linked on the card page |
 | Read the board | `/aiko-status` | `aiko_list_cards`, `aiko_get_card` | Board, and the card as its own page |
-| Edit a card | — | `aiko_update_card` | Card page - *Save card* |
+| Edit a card | — | `aiko_update_card` (pass `projectId` to amend a linked project's card, under the same policy and `userConfirmed` as a hand-over) | Card page - *Save card* |
 | Estimate a card's size and scores | `/aiko-estimate <cardId>` | `aiko_estimate_card` | Card page - *Ask to estimate* |
 | Move a card between stages | `/aiko-run <cardId> <stageId>` | `aiko_move_card` | Drag a card between columns |
 | Start a stage | — | `aiko_start_stage` | — (the board shows the resulting state) |

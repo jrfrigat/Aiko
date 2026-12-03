@@ -482,7 +482,9 @@ of a note rarely match.
 An agent working in one project can report a card into another project. The created card
 records its origin (`originProjectId`), and the card page shows it in the *Origin* block: the
 source project, the card it was reported from when one was named, the adapter that filed it and
-how long ago. The target project configures nothing here - it is told, not asked.
+how long ago. An agent may also leave a note in a linked project's discussion and amend its card
+(`aiko_add_comment`, `aiko_update_card` with `projectId`); both carry the source project the same way.
+The target project configures nothing here - it is told, not asked.
 
 Which project that is comes from the **linked projects** registry, edited on the project's *Linked projects*
 screen - the rail item beside *Project settings*: pick one of the projects registered with this installation,

@@ -2690,6 +2690,139 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
         Assert.False(later.IsError == true, $"aiko_update_card failed: {FirstText(later)}");
     }
 
+    [Fact]
+    public async Task A_card_update_crosses_to_a_linked_project_with_its_origin_and_the_senders_policy()
+    {
+        await using var client = await ConnectAsync();
+
+        // A neighbour this project links to; the link is the boundary the update may cross.
+        var (neighbourId, _) = await InitProjectAsync(client, "Update neighbour");
+        var link = await client.CallToolAsync(
+            "aiko_link_project",
+            new Dictionary<string, object?>
+            {
+                ["projectId"] = fixture.ProjectId,
+                ["targetProjectId"] = neighbourId,
+                ["description"] = "A neighbour whose cards this project may amend."
+            },
+            cancellationToken: CancellationToken.None);
+        Assert.False(link.IsError == true, FirstText(link));
+
+        // The neighbour holds a card this project did not make.
+        var neighbourCard = await client.CallToolAsync(
+            "aiko_create_card_in_project",
+            new Dictionary<string, object?>
+            {
+                ["projectId"] = neighbourId,
+                ["cardId"] = "TASK-NEIGHBOUR-UPDATE",
+                ["kind"] = "task",
+                ["title"] = "Neighbour card",
+                ["workflowId"] = "task",
+                ["ownPriority"] = 1
+            },
+            cancellationToken: CancellationToken.None);
+        Assert.False(neighbourCard.IsError == true, FirstText(neighbourCard));
+
+        // The sender decides the write: deny refuses, and the refusal says so.
+        await SetCrossProjectPolicyAsync(fixture.ProjectRoot, "Deny", targets: null);
+        var denied = await UpdateCardAsync(
+            client,
+            "TASK-NEIGHBOUR-UPDATE",
+            expectedRevision: 1,
+            requirements: "Denied.",
+            projectId: neighbourId);
+        Assert.True(denied.IsError);
+        Assert.Contains("denied", FirstText(denied), StringComparison.OrdinalIgnoreCase);
+
+        // ask: refused until the agent has the user's word.
+        await SetCrossProjectPolicyAsync(fixture.ProjectRoot, "Ask", targets: null);
+        var asked = await UpdateCardAsync(
+            client,
+            "TASK-NEIGHBOUR-UPDATE",
+            expectedRevision: 1,
+            requirements: "Asked.",
+            projectId: neighbourId);
+        Assert.True(asked.IsError);
+        Assert.Contains("userConfirmed", FirstText(asked), StringComparison.Ordinal);
+
+        // allow: the neighbour's card changes, and the requirements note carries the source project.
+        await SetCrossProjectPolicyAsync(fixture.ProjectRoot, "Allow", targets: null);
+        var changed = await UpdateCardAsync(
+            client,
+            "TASK-NEIGHBOUR-UPDATE",
+            expectedRevision: 1,
+            requirements: "Neighbour card, amended.",
+            requirementsReason: "the neighbour asked",
+            author: "claude-code",
+            projectId: neighbourId);
+        Assert.False(changed.IsError == true, $"aiko_update_card failed: {FirstText(changed)}");
+        using (var answer = JsonDocument.Parse(FirstText(changed)!))
+        {
+            Assert.Equal(
+                neighbourId,
+                answer.RootElement.GetProperty("reference").GetProperty("projectId").GetString());
+            Assert.Equal(2, answer.RootElement.GetProperty("revision").GetInt64());
+        }
+
+        var read = await client.CallToolAsync(
+            "aiko_get_card",
+            new Dictionary<string, object?>
+            {
+                ["cardId"] = "TASK-NEIGHBOUR-UPDATE",
+                ["projectId"] = neighbourId
+            },
+            cancellationToken: CancellationToken.None);
+        Assert.False(read.IsError == true, FirstText(read));
+        using (var card = JsonDocument.Parse(FirstText(read)!))
+        {
+            Assert.Equal(
+                "Neighbour card, amended.",
+                card.RootElement.GetProperty("metadata").GetProperty("requirements").GetString());
+        }
+
+        // The note explaining the change landed in the neighbour's feed, and it says where it came from.
+        var comments = await client.CallToolAsync(
+            "aiko_list_comments",
+            new Dictionary<string, object?>
+            {
+                ["cardId"] = "TASK-NEIGHBOUR-UPDATE",
+                ["projectId"] = neighbourId
+            },
+            cancellationToken: CancellationToken.None);
+        Assert.False(comments.IsError == true, FirstText(comments));
+        var note = Assert.Single(
+            JsonDocument.Parse(FirstText(comments)!).RootElement.EnumerateArray().ToArray());
+        Assert.Equal("claude-code", note.GetProperty("author").GetString());
+        Assert.Contains(
+            "the neighbour asked",
+            note.GetProperty("body").GetString()!,
+            StringComparison.Ordinal);
+        Assert.Equal(
+            fixture.ProjectId,
+            note.GetProperty("origin").GetProperty("projectId").GetString());
+
+        // A revision the caller did not read first is refused, exactly as for a local card.
+        var stale = await UpdateCardAsync(
+            client,
+            "TASK-NEIGHBOUR-UPDATE",
+            expectedRevision: 1,
+            requirements: "Stale.",
+            projectId: neighbourId);
+        Assert.True(stale.IsError);
+        Assert.Contains("revision", FirstText(stale), StringComparison.OrdinalIgnoreCase);
+
+        // The link this spec added is taken back, so the shared fixture is left as it was found.
+        var unlinked = await client.CallToolAsync(
+            "aiko_unlink_project",
+            new Dictionary<string, object?>
+            {
+                ["projectId"] = fixture.ProjectId,
+                ["targetProjectId"] = neighbourId
+            },
+            cancellationToken: CancellationToken.None);
+        Assert.False(unlinked.IsError == true, FirstText(unlinked));
+    }
+
     /// <summary>
     /// Updates a card through MCP with only the texts this spec cares about; the rest of the card is sent as it
     /// already stands.
@@ -2701,7 +2834,9 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
         string? requirements = null,
         string? request = null,
         string? requirementsReason = null,
-        string? author = null)
+        string? author = null,
+        string? projectId = null,
+        bool userConfirmed = false)
     {
         var arguments = new Dictionary<string, object?>
         {
@@ -2730,6 +2865,16 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
         if (author is not null)
         {
             arguments["author"] = author;
+        }
+
+        if (projectId is not null)
+        {
+            arguments["projectId"] = projectId;
+        }
+
+        if (userConfirmed)
+        {
+            arguments["userConfirmed"] = true;
         }
 
         return client.CallToolAsync("aiko_update_card", arguments, cancellationToken: CancellationToken.None);

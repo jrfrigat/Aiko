@@ -277,11 +277,15 @@ catalog but by default carry only visual/search semantics.
 In the MVP both endpoints of a relation belong to one project. `blocks` cycles are forbidden.
 `relates-to` cycles are allowed. Reverse links are not duplicated in storage.
 
-Cross-project **card creation** is a separate decision and is allowed: an agent working in one project may
-file a card into a linked project, under the sending project's policy (`deny`, `ask` or `allow`, plus an
-optional list of allowed targets). The created card records its origin (`originProjectId`, and `originCardId`
-when a source card was named); the target project configures nothing here and only reads it. Cross-project
-relations and a shared cross-project board stay out of the MVP.
+Cross-project **writes** are a separate decision and are allowed for three operations: creating a card in a
+linked project, leaving a note in its discussion, and updating its card (requirements, request while it is
+still in `backlog`, title, priority, size and scope). All three follow the sending project's policy (`deny`,
+`ask` or `allow`, plus an optional list of allowed targets) and use the same `userConfirmed` confirmation on
+`ask`. A created card records its origin (`originProjectId`, and `originCardId` when a source card was named);
+a cross-project note and the requirements-change note carry their origin too. The target project configures
+nothing here and only reads it. Estimation, stage moves, run start/completion, archiving, taking a card and
+commit reports stay project-scoped. Cross-project relations and a shared cross-project board stay out of the
+MVP.
 
 ## 10. Priority
 
