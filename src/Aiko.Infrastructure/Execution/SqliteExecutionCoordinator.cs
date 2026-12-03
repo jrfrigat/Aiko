@@ -631,7 +631,11 @@ public sealed class SqliteExecutionCoordinator(
                     card with
                     {
                         Revision = card.Revision + 1,
-                        ActualChangedFiles = completed.ActualChangedFiles
+                        // The card's list is the whole of its work, not the last stage of it: a review that
+                        // changes nothing must not erase what implementation changed. The run keeps its own
+                        // stage list above, so both questions - "what did this stage touch" and "what has the
+                        // card touched" - have an answer.
+                        ActualChangedFiles = Distinct(card.ActualChangedFiles.Concat(completed.ActualChangedFiles))
                     },
                     card.Revision,
                     cancellationToken);

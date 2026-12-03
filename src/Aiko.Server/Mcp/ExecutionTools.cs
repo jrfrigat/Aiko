@@ -122,7 +122,9 @@ internal sealed class ExecutionTools(
     public async Task<string> CompleteStageAsync(
         [Description("Stage execution id.")]
         string executionId,
-        [Description("Complete actual changed-file list.")]
+        [Description(
+            "Files changed in this stage; the card keeps the union across its stages. Pass everything the "
+            + "stage touched, including files changed outside the declared scope.")]
         string[] actualChangedFiles,
         [Description("Produced artifact paths relative to the card directory.")]
         string[] artifacts,

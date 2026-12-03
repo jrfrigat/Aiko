@@ -2359,6 +2359,42 @@ public class InfrastructureSpecs
     }
 
     [Fact]
+    public async Task A_cards_changed_files_accumulate_across_stages()
+    {
+        await WithInitializedProjectAsync(async context =>
+        {
+            var executions = new SqliteExecutionCoordinator(context.Catalog, context.Cards, context.Database);
+            var card = CreateCard(context.Project.Id, "TASK-FILES", 1);
+            await context.Cards.SaveAsync(card, 0, CancellationToken.None);
+
+            var implementation = await executions.StartAsync(
+                card.Reference, "implementation", "claude-code", CancellationToken.None);
+            await EstimateAsync(context, card);
+            await executions.CompleteAsync(
+                implementation.Id, ["src/a.cs", "src/b.cs"], [], CancellationToken.None);
+
+            var review = await executions.StartAsync(
+                card.Reference, "review", "claude-code", CancellationToken.None);
+            await EstimateAsync(context, card);
+            // The review repeats one file and adds another: the card keeps each file once, and the run keeps
+            // exactly what this stage touched.
+            await executions.CompleteAsync(
+                review.Id, ["src/c.cs", "src/a.cs"], [], CancellationToken.None);
+
+            var stored = await context.Cards.FindAsync(card.Reference, CancellationToken.None);
+            Assert.Equal(["src/a.cs", "src/b.cs", "src/c.cs"], stored!.ActualChangedFiles);
+
+            var runs = await executions.ListAsync(card.Reference, CancellationToken.None);
+            Assert.Equal(
+                ["src/a.cs", "src/b.cs"],
+                runs.Single(run => StringComparer.Ordinal.Equals(run.Id, implementation.Id)).ActualChangedFiles);
+            Assert.Equal(
+                ["src/c.cs", "src/a.cs"],
+                runs.Single(run => StringComparer.Ordinal.Equals(run.Id, review.Id)).ActualChangedFiles);
+        });
+    }
+
+    [Fact]
     public async Task Commit_can_be_reported_after_the_stage_completed()
     {
         await WithInitializedProjectAsync(async context =>
