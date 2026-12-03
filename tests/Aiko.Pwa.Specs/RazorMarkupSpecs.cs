@@ -1505,6 +1505,33 @@ public sealed class RazorMarkupSpecs
             $"These routed pages render no h1: {string.Join(", ", missing)}");
     }
 
+    [Fact]
+    public void The_activity_calendar_reads_its_dates_and_counts_without_hover()
+    {
+        var root = FindRepositoryRoot();
+        var calendar = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "ActivityCalendar.razor"));
+
+        // The heat map alone is a picture with title tooltips; the same cells are also a real table, so a
+        // keyboard or screen-reader reader gets every date and count without hovering a square.
+        Assert.Contains("aiko-visually-hidden", calendar, StringComparison.Ordinal);
+        Assert.Contains("<table>", calendar, StringComparison.Ordinal);
+        Assert.Contains("<caption>", calendar, StringComparison.Ordinal);
+        Assert.Contains("foreach (var cell in _cells)", calendar, StringComparison.Ordinal);
+        // The hidden table must not add a tab stop per cell.
+        Assert.DoesNotContain("tabindex", calendar, StringComparison.Ordinal);
+
+        foreach (var resource in new[] { "Loc.resx", "Loc.ru.resx" })
+        {
+            var resx = File.ReadAllText(
+                Path.Combine(root, "src", "Aiko.Pwa", "Resources", resource));
+            foreach (var key in new[] { "ActivityDate", "ActivityCount" })
+            {
+                Assert.Contains($"name=\"{key}\"", resx, StringComparison.Ordinal);
+            }
+        }
+    }
+
     /// <summary>
     /// Walks up from this assembly to the solution file, the same way the daemon fixture does.
     /// </summary>

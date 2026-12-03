@@ -948,6 +948,12 @@
   <data name="ActivityTotal" xml:space="preserve">
     <value>записано за окно: {0}</value>
   </data>
+  <data name="ActivityDate" xml:space="preserve">
+    <value>Дата</value>
+  </data>
+  <data name="ActivityCount" xml:space="preserve">
+    <value>Количество</value>
+  </data>
   <data name="ActivityNone" xml:space="preserve">
     <value>Пока ничего не записано. Запустите демон и выполните этап.</value>
   </data>

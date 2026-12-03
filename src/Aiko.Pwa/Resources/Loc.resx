@@ -948,6 +948,12 @@
   <data name="ActivityTotal" xml:space="preserve">
     <value>{0} recorded in the window</value>
   </data>
+  <data name="ActivityDate" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="ActivityCount" xml:space="preserve">
+    <value>Count</value>
+  </data>
   <data name="ActivityNone" xml:space="preserve">
     <value>Nothing recorded yet. Start the daemon and run a stage.</value>
   </data>
