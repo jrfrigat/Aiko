@@ -419,8 +419,7 @@ else
         _boardMessage = null;
         try
         {
-            var placed = await State.PlaceCommandAsync(
-                new PlaceCommandRequest(null, CardCommandAction.RunBoard));
+            var placed = await State.PlaceCommandAsync(ProjectId, new PlaceCommandRequest(null, CardCommandAction.RunBoard));
             _boardMessage = placed is null
                 ? State.Error ?? Loc.Get("CommandFailed")
                 : Loc.Format("CommandPlaced", placed.Id);

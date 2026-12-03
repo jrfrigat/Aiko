@@ -2467,7 +2467,7 @@
                 AgentAdapterId: _commandAgent,
                 Text: CommandNeedsText ? _commandText : null);
 
-            var placed = await State.PlaceCommandAsync(request);
+            var placed = await State.PlaceCommandAsync(Card.Reference.ProjectId, request);
             _commandError = placed is null;
             _commandMessage = placed is null
                 ? State.Error ?? Loc.Get("CommandFailed")

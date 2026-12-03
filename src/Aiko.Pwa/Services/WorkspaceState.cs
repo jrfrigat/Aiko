@@ -375,11 +375,12 @@ internal sealed class WorkspaceState : IAsyncDisposable
     /// not run agent processes. What the person sees afterwards is the queue's own state, which is why this
     /// re-reads it rather than remembering anything locally.
     /// </remarks>
+    /// <param name="projectId">The project the command belongs to; the caller knows it.</param>
     /// <param name="request">Which card, which action, and what the action needs.</param>
     /// <returns>The placed command, or null when the daemon refused it.</returns>
-    public async Task<CardCommand?> PlaceCommandAsync(PlaceCommandRequest request)
+    public async Task<CardCommand?> PlaceCommandAsync(string projectId, PlaceCommandRequest request)
     {
-        if (SelectedProjectId is not { Length: > 0 } projectId)
+        if (string.IsNullOrWhiteSpace(projectId))
         {
             return null;
         }

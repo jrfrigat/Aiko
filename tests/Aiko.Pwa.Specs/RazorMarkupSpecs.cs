@@ -1642,6 +1642,43 @@ public sealed class RazorMarkupSpecs
         Assert.Contains("CardPriorityView", inspector, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Release_pages_open_their_project_and_place_commands_in_it()
+    {
+        var root = FindRepositoryRoot();
+        var release = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "ReleasePage.razor"));
+        var record = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "ReleaseRecordPage.razor"));
+        var board = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "BoardView.razor"));
+        var inspector = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "CardInspector.razor"));
+        var state = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Services", "WorkspaceState.cs"));
+
+        // Opening a release screen opens its project, so a reload or a jump from another board cannot leave
+        // the rail (and the command queue) pointing at the previous one.
+        Assert.Contains("await State.EnsureProjectAsync(Handle);", release, StringComparison.Ordinal);
+        Assert.Contains("await State.EnsureProjectAsync(Handle);", record, StringComparison.Ordinal);
+
+        // The command carries its project explicitly; the shell's selected project is no longer consulted.
+        Assert.Contains("State.PlaceCommandAsync(Handle,", release, StringComparison.Ordinal);
+        Assert.Contains("State.PlaceCommandAsync(ProjectId,", board, StringComparison.Ordinal);
+        Assert.Contains(
+            "State.PlaceCommandAsync(Card.Reference.ProjectId,",
+            inspector,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "public async Task<CardCommand?> PlaceCommandAsync(string projectId, PlaceCommandRequest request)",
+            state,
+            StringComparison.Ordinal);
+        var start = state.IndexOf(
+            "public async Task<CardCommand?> PlaceCommandAsync", StringComparison.Ordinal);
+        var end = state.IndexOf("public ", start + 10, StringComparison.Ordinal);
+        Assert.DoesNotContain("SelectedProjectId", state[start..end], StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// Walks up from this assembly to the solution file, the same way the daemon fixture does.
     /// </summary>

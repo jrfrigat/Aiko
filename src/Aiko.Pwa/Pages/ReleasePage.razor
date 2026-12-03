@@ -459,7 +459,7 @@
         _hasError = false;
         try
         {
-            var placed = await State.PlaceCommandAsync(new PlaceCommandRequest(
+            var placed = await State.PlaceCommandAsync(Handle, new PlaceCommandRequest(
                 CardId: null,
                 Action: CardCommandAction.Release,
                 AgentAdapterId: string.IsNullOrWhiteSpace(_agentId) ? null : _agentId,
