@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    A compatibility spike, not part of Aiko.slnx and not part of the product build. It exists to prove that
+    the team-host stack compiles under net11 with Native AOT settings; see README.md for the commands and the
+    measured result. Keeping it out of the solution keeps Npgsql and the OIDC handler out of the shipped
+    server until the team slice adopts them deliberately.
+  -->
+  <PropertyGroup>
+    <PublishAot>true</PublishAot>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.0" />
+  </ItemGroup>
+</Project>
