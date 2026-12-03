@@ -260,7 +260,7 @@ html.flare-mode-dark .splash-mark i {
     padding: 0.0625rem 0.25rem;
     border-radius: var(--flare-shape-extra-small);
     background: var(--flare-color-surface-container);
-    color: var(--flare-color-on-surface-variant-2);
+    color: var(--flare-color-on-surface-variant);
     font-family: var(--aiko-font-mono, monospace);
     font-size: 0.6875rem;
     line-height: 1rem;
@@ -1434,7 +1434,7 @@ html.flare-mode-dark .splash-mark i {
 
 /* A quiet note at the end of the box: a unit, a format, the range a value is read against. */
 .aiko-field__trailing {
-    color: var(--flare-color-on-surface-variant-2);
+    color: var(--flare-color-on-surface-variant);
     font-family: var(--aiko-font-mono, monospace);
     font-size: 0.6875rem;
     line-height: 1rem;

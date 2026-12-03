@@ -258,6 +258,21 @@ public sealed class ThemeSpecs
     }
 
     [Fact]
+    public void Muted_text_is_readable_on_the_field_and_keycap_surfaces()
+    {
+        // Labels and hints use OnSurfaceVariant on the page; the field's trailing unit and the keycap use
+        // it on their own planes. Both are small text, so the same 4.5:1 floor applies there.
+        foreach (var palette in Theme.Palettes)
+        {
+            foreach (var (schemeName, scheme) in new[] { ("light", palette.Light), ("dark", palette.Dark) })
+            {
+                AssertReadable(palette.Id, schemeName, scheme, "OnSurfaceVariant/SurfaceContainer", 4.5);
+                AssertReadable(palette.Id, schemeName, scheme, "OnSurfaceVariant/SurfaceContainerLowest", 4.5);
+            }
+        }
+    }
+
+    [Fact]
     public void Fixed_roles_hold_one_value_in_both_schemes()
     {
         // "Fixed" means the colour content painted with it reads the same in either mode. The design files
