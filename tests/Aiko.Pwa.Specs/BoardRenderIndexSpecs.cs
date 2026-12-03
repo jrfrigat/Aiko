@@ -25,9 +25,14 @@ public sealed class BoardRenderIndexSpecs
         // ...reading board and archive through the one helper that knows both.
         Assert.Contains("BoardCards.All(Board)", board, StringComparison.Ordinal);
 
-        // ...and each per-card question is answered from the index rather than by a fresh scan.
+        // ...the priority map comes from the one helper the backlog and the card page read too, and each
+        // per-card question is answered from the index rather than by a fresh scan.
         Assert.Contains(
-            "_priorityByCard.TryGetValue(card.Reference.CardId, out var priority)",
+            "CardPriorityView.Effective(card, _priorityByCard)",
+            board,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "CardPriorityView.EffectiveByCard(Board)",
             board,
             StringComparison.Ordinal);
         Assert.Contains(

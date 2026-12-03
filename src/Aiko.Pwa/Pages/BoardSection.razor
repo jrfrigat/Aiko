@@ -246,7 +246,8 @@
     // reference: the mark-up asks for a card's score, state, parent, children and blockers repeatedly, and
     // a scan of the snapshot's collections for each of those made a board of N cards cost N².
     private Dictionary<string, Card> _cardById = new(StringComparer.Ordinal);
-    private Dictionary<string, decimal> _priorityByCard = new(StringComparer.Ordinal);
+    private IReadOnlyDictionary<string, decimal> _priorityByCard =
+        new Dictionary<string, decimal>(StringComparer.Ordinal);
     private Dictionary<string, StageState> _stateByCard = new(StringComparer.Ordinal);
     private Dictionary<string, string> _parentIdByCard = new(StringComparer.Ordinal);
     private Dictionary<string, IReadOnlyList<string>> _childIdsByCard = new(StringComparer.Ordinal);
@@ -291,6 +292,7 @@
         _cards = (SortAscending
                 ? visible.OrderBy(EffectivePriority)
                 : visible.OrderByDescending(EffectivePriority))
+            .ThenBy(card => card.Reference.CardId, StringComparer.Ordinal)
             .ToArray();
     }
 
@@ -310,11 +312,7 @@
             _cardById.TryAdd(card.Reference.CardId, card);
         }
 
-        _priorityByCard = new Dictionary<string, decimal>(StringComparer.Ordinal);
-        foreach (var priority in Board.CardPriorities)
-        {
-            _priorityByCard.TryAdd(priority.CardId, priority.Snapshot.EffectivePriority);
-        }
+        _priorityByCard = CardPriorityView.EffectiveByCard(Board);
 
         // The state of the stage a card sits in, asked once per card instead of for every badge that draws
         // it. A snapshot that says nothing about runs leaves the state pending, which is what StageStateView
@@ -450,9 +448,7 @@
     /// own manual value, which is what a project without criteria ranks by.
     /// </summary>
     private decimal EffectivePriority(Card card) =>
-        _priorityByCard.TryGetValue(card.Reference.CardId, out var priority)
-            ? priority
-            : PriorityCalculator.ManualScore(card.OwnPriority);
+        CardPriorityView.Effective(card, _priorityByCard);
 
     /// <summary>
     /// The tag's figure: the effective priority on the 0..100 scale the card page prints too, so one glance

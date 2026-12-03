@@ -1716,13 +1716,10 @@
     {
         get
         {
-            var effective = Board.CardPriorities
-                .FirstOrDefault(priority => StringComparer.Ordinal.Equals(
-                    priority.CardId, Card.Reference.CardId))
-                ?.Snapshot.EffectivePriority;
+            var priorities = CardPriorityView.EffectiveByCard(Board);
             // The same 0..100 scale the board prints, so the card page and the board never disagree about
             // what a card is worth.
-            return DisplayFormat.Priority(effective ?? PriorityCalculator.ManualScore(Card.OwnPriority));
+            return DisplayFormat.Priority(CardPriorityView.Effective(Card, priorities));
         }
     }
 

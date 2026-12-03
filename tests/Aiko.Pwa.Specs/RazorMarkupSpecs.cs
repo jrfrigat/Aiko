@@ -730,10 +730,10 @@ public sealed class RazorMarkupSpecs
             page,
             StringComparison.Ordinal);
 
-        // The same entry, the same fallback and the same formatter as the card's own panel - one page
+        // The same entry, the same helper and the same formatter as the card's own panel - one page
         // stating one figure in two ways is what adding the counter was meant to avoid.
-        Assert.Contains("?.Snapshot.EffectivePriority ?? PriorityCalculator.ManualScore(card.OwnPriority)", page, StringComparison.Ordinal);
-        Assert.Contains("effective ?? PriorityCalculator.ManualScore(Card.OwnPriority)", inspector, StringComparison.Ordinal);
+        Assert.Contains("CardPriorityView.Effective(", page, StringComparison.Ordinal);
+        Assert.Contains("CardPriorityView.Effective(", inspector, StringComparison.Ordinal);
         Assert.Contains("DisplayFormat.Priority(", inspector, StringComparison.Ordinal);
     }
 
@@ -1608,6 +1608,38 @@ public sealed class RazorMarkupSpecs
                 Assert.Contains($"name=\"{key}\"", resx, StringComparison.Ordinal);
             }
         }
+    }
+
+    [Fact]
+    public void The_backlog_ranks_by_the_same_effective_priority_as_the_board()
+    {
+        var root = FindRepositoryRoot();
+        var backlog = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "BacklogPage.razor"));
+        var section = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "BoardSection.razor"));
+        var inspector = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "CardInspector.razor"));
+        var helper = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Services", "CardPriorityView.cs"));
+
+        // One projection, three screens: the backlog no longer shows the own value under the priority label
+        // while the board shows the effective one.
+        Assert.Contains("EffectiveByCard", helper, StringComparison.Ordinal);
+        Assert.Contains("PriorityCalculator.ManualScore", helper, StringComparison.Ordinal);
+        Assert.Contains("CardPriorityView.EffectiveByCard", backlog, StringComparison.Ordinal);
+        Assert.Contains(
+            "OrderByDescending(card => CardPriorityView.Effective(card, _priorities))",
+            backlog,
+            StringComparison.Ordinal);
+        Assert.Contains("ThenBy(card => card.Reference.CardId", backlog, StringComparison.Ordinal);
+        Assert.Contains("PriorityScore(item)", backlog, StringComparison.Ordinal);
+        Assert.Contains("Loc.Get(\"EffectivePriority\")", backlog, StringComparison.Ordinal);
+        Assert.DoesNotContain("OrderByDescending(card => card.OwnPriority)", backlog, StringComparison.Ordinal);
+        // The section order is the project's workflow order, not the alphabet of translated titles.
+        Assert.DoesNotContain("OrderBy(workflow => workflow.Title", backlog, StringComparison.Ordinal);
+        Assert.Contains("CardPriorityView", section, StringComparison.Ordinal);
+        Assert.Contains("CardPriorityView", inspector, StringComparison.Ordinal);
     }
 
     /// <summary>

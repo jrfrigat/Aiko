@@ -95,7 +95,7 @@ else
                                                 <ChildContent>@item.Reference.CardId</ChildContent>
                                             </FlareNavLink>
                                             <FlareText Element="span" Typo="TypographyScale.BodyMedium">@item.Title</FlareText>
-                                            <span class="aiko-tag" title="@Loc.Get("Priority")">★ @item.OwnPriority.ToString("0.##", CultureInfo.InvariantCulture)</span>
+                                            <span class="aiko-tag" title="@Loc.Get("EffectivePriority")">★ @PriorityScore(item)</span>
                                         </FlareStack>
                                         <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall">
                                             <FlareButton Variant="ButtonVariant.Text"
@@ -145,13 +145,22 @@ else
 
     /// <summary>
     /// Every card waiting in the reserved backlog stage of its own workflow, gathered by card type and
-    /// ordered by priority. A type with nothing waiting is left out rather than drawn as an empty row.
+    /// ordered by the same effective priority the board ranks by. A type with nothing waiting is left out
+    /// rather than drawn as an empty row.
     /// </summary>
-    private IReadOnlyList<BacklogSection> Sections =>
-        State.Board is not { } board
-            ? []
-            : board.Workflows
-                .OrderBy(workflow => workflow.Title, StringComparer.Ordinal)
+    private IReadOnlyList<BacklogSection> Sections
+    {
+        get
+        {
+            if (State.Board is not { } board)
+            {
+                return [];
+            }
+
+            // The snapshot already carries the project's order; the effective priority comes from the same
+            // projection the board and the card page read, so all three views rank one number.
+            _priorities = CardPriorityView.EffectiveByCard(board);
+            return board.Workflows
                 .Select(workflow =>
                 {
                     var ordered = workflow.Stages.OrderBy(stage => stage.Order).ToArray();
@@ -159,7 +168,8 @@ else
                         .Where(card =>
                             StringComparer.OrdinalIgnoreCase.Equals(card.Kind, workflow.CardType) &&
                             StringComparer.Ordinal.Equals(card.StageId, WorkflowDefinition.BacklogStageId))
-                        .OrderByDescending(card => card.OwnPriority)
+                        .OrderByDescending(card => CardPriorityView.Effective(card, _priorities))
+                        .ThenBy(card => card.Reference.CardId, StringComparer.Ordinal)
                         .ToArray();
                     return new BacklogSection(
                         workflow.Title,
@@ -171,6 +181,15 @@ else
                 })
                 .Where(section => section.Cards.Count > 0)
                 .ToArray();
+        }
+    }
+
+    /// <summary>The effective priority on the 0..100 scale the board and the card page print.</summary>
+    private string PriorityScore(Card card) =>
+        DisplayFormat.Priority(CardPriorityView.Effective(card, _priorities));
+
+    private IReadOnlyDictionary<string, decimal> _priorities =
+        new Dictionary<string, decimal>(StringComparer.Ordinal);
 
     protected override async Task OnParametersSetAsync() => await State.EnsureProjectAsync(ProjectId);
 
