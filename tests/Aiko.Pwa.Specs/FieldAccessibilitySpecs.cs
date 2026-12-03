@@ -37,6 +37,54 @@ public sealed class FieldAccessibilitySpecs
         Assert.Contains("class=\"aiko-field__error\" role=\"alert\"", field, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("AikoField.razor")]
+    [InlineData("AikoNumberField.razor")]
+    public void A_hint_or_error_is_attached_to_its_control(string file)
+    {
+        var field = Read("src", "Aiko.Pwa", "Pages", file);
+
+        // The description is part of the control's accessible name: aria-describedby points at the one span
+        // that is on screen, and aria-invalid marks the value itself as refused.
+        Assert.Contains("aria-describedby=\"@DescriptionId\"", field, StringComparison.Ordinal);
+        Assert.Contains(
+            "aria-invalid=\"@(ErrorText is { Length: > 0 } ? \"true\" : null)\"",
+            field,
+            StringComparison.Ordinal);
+        Assert.Contains("id=\"@_descriptionId\"", field, StringComparison.Ordinal);
+        Assert.Contains(
+            "ErrorText is { Length: > 0 } || Hint is { Length: > 0 } ? _descriptionId : null",
+            field,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_select_attaches_its_description_through_the_control_attributes()
+    {
+        var select = Read("src", "Aiko.Pwa", "Pages", "AikoSelectField.razor");
+
+        // FlareSelect draws the focusable control, so the field hands the extra aria-* to the component's
+        // InputAttributes - documented as attributes for the inner control, not the wrapper.
+        Assert.Contains("InputAttributes=\"@DescriptionAttributes\"", select, StringComparison.Ordinal);
+        Assert.Contains("[\"aria-describedby\"] = _descriptionId", select, StringComparison.Ordinal);
+        Assert.Contains("[\"aria-invalid\"] = \"true\"", select, StringComparison.Ordinal);
+        Assert.Contains("id=\"@_descriptionId\"", select, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_missing_title_is_announced_at_the_field_and_focused()
+    {
+        var page = Read("src", "Aiko.Pwa", "Pages", "NewCardPage.razor");
+
+        Assert.Contains("ErrorText=\"@_titleError\"", page, StringComparison.Ordinal);
+        Assert.Contains("_titleError = Loc.Get(\"TitleRequired\")", page, StringComparison.Ordinal);
+        Assert.Contains("await _titleField.FocusAsync();", page, StringComparison.Ordinal);
+        // A missing board is not a missing title: the two refusals keep their own messages.
+        Assert.Contains("await State.ReportErrorAsync(Loc.Get(\"BoardUnavailable\"));", page, StringComparison.Ordinal);
+        // The error belongs to the value, so typing one removes it.
+        Assert.Contains("_titleError = null;", page, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_keyboard_can_start_at_the_page()
     {

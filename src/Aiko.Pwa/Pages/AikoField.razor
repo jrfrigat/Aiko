@@ -16,9 +16,12 @@
         @if (Rows > 1)
         {
             <textarea id="@_id"
+                      @ref="_inputElement"
                       class="aiko-field__input aiko-field__input--multiline"
                       rows="@Rows"
                       aria-label="@AriaLabel"
+                      aria-describedby="@DescriptionId"
+                      aria-invalid="@(ErrorText is { Length: > 0 } ? "true" : null)"
                       placeholder="@Placeholder"
                       readonly="@ReadOnly"
                       disabled="@Disabled"
@@ -28,9 +31,12 @@
         else
         {
             <input id="@_id"
+                   @ref="_inputElement"
                    class="aiko-field__input"
                    type="@Type"
                    aria-label="@AriaLabel"
+                   aria-describedby="@DescriptionId"
+                   aria-invalid="@(ErrorText is { Length: > 0 } ? "true" : null)"
                    placeholder="@Placeholder"
                    readonly="@ReadOnly"
                    disabled="@Disabled"
@@ -45,18 +51,27 @@
     @if (ErrorText is { Length: > 0 } error)
     {
         @* role="alert": the message announces itself when it appears, so a reader who is typing does not have
-           to go looking for why the field went red. *@
-        <span class="aiko-field__error" role="alert">@error</span>
+           to go looking for why the field went red. Its id is what the control's aria-describedby points at. *@
+        <span id="@_descriptionId" class="aiko-field__error" role="alert">@error</span>
     }
     else if (Hint is { Length: > 0 } hint)
     {
-        <span class="aiko-field__hint">@hint</span>
+        <span id="@_descriptionId" class="aiko-field__hint">@hint</span>
     }
 </div>
 
 @code {
     // One id per component instance, so the label points at its own control.
     private readonly string _id = $"aiko-field-{Guid.NewGuid():N}";
+    private readonly string _descriptionId = $"aiko-field-description-{Guid.NewGuid():N}";
+    private ElementReference _inputElement;
+
+    /// <summary>The id the control describes itself with, or null when there is nothing to describe.</summary>
+    private string? DescriptionId =>
+        ErrorText is { Length: > 0 } || Hint is { Length: > 0 } ? _descriptionId : null;
+
+    /// <summary>Moves the keyboard to this field, so a refused form can point at the value to fix.</summary>
+    public ValueTask FocusAsync() => _inputElement.FocusAsync();
 
     /// <summary>The field's name, above it. Empty draws no label.</summary>
     [Parameter] public string? Label { get; set; }

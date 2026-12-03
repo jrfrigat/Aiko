@@ -18,6 +18,8 @@
                type="number"
                inputmode="decimal"
                aria-label="@AriaLabel"
+               aria-describedby="@DescriptionId"
+               aria-invalid="@(ErrorText is { Length: > 0 } ? "true" : null)"
                placeholder="@Placeholder"
                min="@Min"
                max="@Max"
@@ -32,17 +34,22 @@
     </div>
     @if (ErrorText is { Length: > 0 } error)
     {
-        <span class="aiko-field__error" role="alert">@error</span>
+        <span id="@_descriptionId" class="aiko-field__error" role="alert">@error</span>
     }
     else if (Hint is { Length: > 0 } hint)
     {
-        <span class="aiko-field__hint">@hint</span>
+        <span id="@_descriptionId" class="aiko-field__hint">@hint</span>
     }
 </div>
 
 @code {
     private readonly string _id = $"aiko-number-{Guid.NewGuid():N}";
+    private readonly string _descriptionId = $"aiko-number-description-{Guid.NewGuid():N}";
     private string? _text;
+
+    /// <summary>The id the control describes itself with, or null when there is nothing to describe.</summary>
+    private string? DescriptionId =>
+        ErrorText is { Length: > 0 } || Hint is { Length: > 0 } ? _descriptionId : null;
 
     /// <summary>The field's name, above it.</summary>
     [Parameter] public string? Label { get; set; }

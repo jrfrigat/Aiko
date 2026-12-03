@@ -92,9 +92,11 @@
                             <span class="aiko-tag aiko-tag--accent">@board.Project.Name</span>
                         </FlareStack>
 
-                        <AikoField Label="@Loc.Get("Title")"
+                        <AikoField @ref="_titleField"
+                                   Label="@Loc.Get("Title")"
+                                   ErrorText="@_titleError"
                                    Value="@_newCardTitle"
-                                   ValueChanged="value => _newCardTitle = value" />
+                                   ValueChanged="OnTitleChanged" />
                     </FlareStack>
                 </FlarePaper>
 
@@ -278,6 +280,8 @@
 
     private string? _newCardKind;
     private string? _newCardTitle;
+    private AikoField? _titleField;
+    private string? _titleError;
     private string? _newCardSize;
     private decimal? _newCardPriority = DefaultPriority;
     private string? _newCardRequirements;
@@ -450,14 +454,31 @@
 
     private async Task CreateAsync()
     {
-        if (State.Board is not { } board ||
-            string.IsNullOrWhiteSpace(_newCardTitle) ||
-            _creating)
+        if (State.Board is not { } board)
         {
-            await State.ReportErrorAsync(Loc.Get("TitleRequired"));
+            await State.ReportErrorAsync(Loc.Get("BoardUnavailable"));
             return;
         }
 
+        if (string.IsNullOrWhiteSpace(_newCardTitle))
+        {
+            // The message belongs to the field, not to the page: a reader hears it with the control, and the
+            // keyboard lands where the value is missing. The rest of the form keeps what was typed.
+            _titleError = Loc.Get("TitleRequired");
+            if (_titleField is not null)
+            {
+                await _titleField.FocusAsync();
+            }
+
+            return;
+        }
+
+        if (_creating)
+        {
+            return;
+        }
+
+        _titleError = null;
         _creating = true;
         try
         {
@@ -505,6 +526,19 @@
         finally
         {
             _creating = false;
+        }
+    }
+
+    /// <summary>
+    /// Follows the title and clears the refusal as soon as the field has a value: the error describes the
+    /// value, so typing a valid one removes it instead of leaving a red field behind.
+    /// </summary>
+    private void OnTitleChanged(string? value)
+    {
+        _newCardTitle = value;
+        if (_titleError is not null && !string.IsNullOrWhiteSpace(value))
+        {
+            _titleError = null;
         }
     }
 
@@ -568,6 +602,7 @@
         }
 
         _newCardTitle = draft.Title;
+        _titleError = null;
         _newCardRequirements = draft.Requirements;
         _newCardScope = draft.Scope;
         _newCardSize = draft.Size;
@@ -587,6 +622,7 @@
     {
         await Drafts.ClearAsync(ProjectId);
         _newCardTitle = null;
+        _titleError = null;
         _newCardRequirements = null;
         _newCardScope = null;
         _newCardSize = null;

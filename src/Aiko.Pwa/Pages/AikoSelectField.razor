@@ -27,18 +27,47 @@
                  ItemTemplate="@ItemTemplate"
                  SelectedTemplate="@SelectedTemplate"
                  ChildContent="@ChildContent"
-                 NullOption="@NullOption" />
+                 NullOption="@NullOption"
+                 InputAttributes="@DescriptionAttributes" />
     @if (ErrorText is { Length: > 0 } error)
     {
-        <span class="aiko-field__error" role="alert">@error</span>
+        <span id="@_descriptionId" class="aiko-field__error" role="alert">@error</span>
     }
     else if (Hint is { Length: > 0 } hint)
     {
-        <span class="aiko-field__hint">@hint</span>
+        <span id="@_descriptionId" class="aiko-field__hint">@hint</span>
     }
 </div>
 
 @code {
+    private readonly string _descriptionId = $"aiko-select-description-{Guid.NewGuid():N}";
+
+    /// <summary>
+    /// The hint or error, attached to the control FlareSelect draws rather than to its wrapper: the
+    /// documentation of <c>InputAttributes</c> puts extra <c>aria-*</c> on the element a person interacts with.
+    /// </summary>
+    private IReadOnlyDictionary<string, object>? DescriptionAttributes
+    {
+        get
+        {
+            if (ErrorText is not { Length: > 0 } && Hint is not { Length: > 0 })
+            {
+                return null;
+            }
+
+            var attributes = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["aria-describedby"] = _descriptionId
+            };
+            if (ErrorText is { Length: > 0 })
+            {
+                attributes["aria-invalid"] = "true";
+            }
+
+            return attributes;
+        }
+    }
+
     /// <summary>The field's name, above it.</summary>
     [Parameter] public string? Label { get; set; }
 
