@@ -357,7 +357,28 @@
             @* The skip link's destination. It has no classes of its own: the pages inside keep the grid
                they had, and the wrapper is here so a focused page can be continued from its first line. *@
             <div id="aiko-main" tabindex="-1">
-                @Body
+                @* A page that throws while rendering leaves the cockpit on screen instead of a dead tab:
+                   Retry recovers the page, and the exception itself stays in the log rather than in the UI. *@
+                <ErrorBoundary @ref="_pageBoundary">
+                    <ChildContent>
+                        @Body
+                    </ChildContent>
+                    <ErrorContent>
+                        <FlarePaper Elevation="0" Padding="FlareSpacing.Large" Square="true" Class="aiko-panel">
+                            <FlareStack Gap="FlareSpacing.Small">
+                                <FlareText Element="h1" Typo="TypographyScale.HeadlineSmall">
+                                    @Loc.Get("InterfaceErrorTitle")
+                                </FlareText>
+                                <FlareText Element="span" Typo="TypographyScale.BodyMedium" Color="FlareColor.OnSurfaceVariant">
+                                    @Loc.Get("InterfaceErrorHint")
+                                </FlareText>
+                                <FlareButton Variant="ButtonVariant.Tonal" OnClick="RecoverFromError">
+                                    <ChildContent>@Loc.Get("Retry")</ChildContent>
+                                </FlareButton>
+                            </FlareStack>
+                        </FlarePaper>
+                    </ErrorContent>
+                </ErrorBoundary>
             </div>
         </FlareStack>
     </FlareLayoutContent>
@@ -365,6 +386,7 @@
 
 @code {
     private bool _railOpen = true;
+    private ErrorBoundary? _pageBoundary;
     private bool _projectMenuOpen;
     private bool _searchOpen;
     private string? _query;
@@ -565,6 +587,9 @@
             OpenCard(match);
         }
     }
+
+    /// <summary>Rebuilds the page after an ErrorBoundary caught a rendering failure.</summary>
+    private void RecoverFromError() => _pageBoundary?.Recover();
 
     private void ToggleProjectMenu() => _projectMenuOpen = !_projectMenuOpen;
 

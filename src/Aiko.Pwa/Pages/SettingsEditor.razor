@@ -608,8 +608,10 @@ else
                                     @foreach (var step in _sizes)
                                     {
                                         var tile = step;
+                                        var picked = ReferenceEquals(tile, SelectedSize);
                                         <button type="button"
-                                                class="aiko-size @DirectionClass(tile.Coefficient) @(ReferenceEquals(tile, SelectedSize) ? "aiko-size--on" : null)"
+                                                class="aiko-size @DirectionClass(tile.Coefficient) @(picked ? "aiko-size--on" : null)"
+                                                aria-pressed="@(picked ? "true" : "false")"
                                                 title="@tile.Description"
                                                 @onclick="() => SelectSize(tile)">
                                             <span class="aiko-size__id">@tile.Id</span>

@@ -252,6 +252,15 @@
   <data name="Refresh" xml:space="preserve">
     <value>Обновить</value>
   </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Повторить</value>
+  </data>
+  <data name="InterfaceErrorTitle" xml:space="preserve">
+    <value>Интерфейс остановлен</value>
+  </data>
+  <data name="InterfaceErrorHint" xml:space="preserve">
+    <value>Что-то пошло не так при отрисовке страницы. Повторите; если это повторится, перезагрузите приложение.</value>
+  </data>
   <data name="MarkdownPreview" xml:space="preserve">
     <value>Предпросмотр Markdown</value>
   </data>

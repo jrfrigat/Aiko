@@ -1456,6 +1456,55 @@ public sealed class RazorMarkupSpecs
         }
     }
 
+    [Fact]
+    public void A_render_failure_keeps_the_shell_and_every_route_starts_at_an_h1()
+    {
+        var root = FindRepositoryRoot();
+
+        // The page sits inside a boundary: a thrown render or interop call shows a localized panel with a
+        // working Retry instead of leaving a dead tab.
+        var layout = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Layout", "MainLayout.razor"));
+        Assert.Contains("<ErrorBoundary", layout, StringComparison.Ordinal);
+        Assert.Contains("RecoverFromError", layout, StringComparison.Ordinal);
+        Assert.Contains("Loc.Get(\"InterfaceErrorTitle\")", layout, StringComparison.Ordinal);
+        Assert.Contains("Loc.Get(\"Retry\")", layout, StringComparison.Ordinal);
+
+        // The selected size is a pressed toggle, not only a painted class.
+        var settings = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "SettingsEditor.razor"));
+        Assert.Contains("aria-pressed=\"@(picked ? \"true\" : \"false\")\"", settings, StringComparison.Ordinal);
+
+        // The two surfaces whose inner control has no outline draw focus on the row itself.
+        var css = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "wwwroot", "css", "app.css"));
+        Assert.Contains(".aiko-code-row:focus-within", css, StringComparison.Ordinal);
+        Assert.Contains(".aiko-terminal:focus-within", css, StringComparison.Ordinal);
+        Assert.Contains(".aiko-visually-hidden", css, StringComparison.Ordinal);
+
+        // FocusOnNavigate targets h1; every routed page must render one. The two settings routes delegate
+        // their heading to SettingsEditor, which has its own h1.
+        var routed = Directory
+            .EnumerateFiles(Path.Combine(root, "src", "Aiko.Pwa", "Pages"), "*.razor")
+            .Concat(Directory.EnumerateFiles(Path.Combine(root, "src", "Aiko.Pwa", "Layout"), "*.razor"))
+            .Where(path => Regex.IsMatch(File.ReadAllText(path), @"^@page\b", RegexOptions.Multiline))
+            .ToArray();
+        Assert.NotEmpty(routed);
+        var missing = routed
+            .Where(path =>
+            {
+                var text = File.ReadAllText(path);
+                return !text.Contains("<h1", StringComparison.Ordinal) &&
+                       !text.Contains("Element=\"h1\"", StringComparison.Ordinal) &&
+                       !text.Contains("<SettingsEditor", StringComparison.Ordinal);
+            })
+            .Select(Path.GetFileName)
+            .ToArray();
+        Assert.True(
+            missing.Length == 0,
+            $"These routed pages render no h1: {string.Join(", ", missing)}");
+    }
+
     /// <summary>
     /// Walks up from this assembly to the solution file, the same way the daemon fixture does.
     /// </summary>

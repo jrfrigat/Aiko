@@ -4,6 +4,9 @@
    page in place. A card opens as its own page. *@
 <PageTitle>@Loc.Get("KanbanBoard")</PageTitle>
 
+@* The board draws no page title of its own - its columns are the screen - so the heading exists for the
+   document outline and the FocusOnNavigate target. *@
+<FlareText Element="h1" Class="aiko-visually-hidden" Typo="TypographyScale.HeadlineSmall">@Loc.Get("KanbanBoard")</FlareText>
 <BoardView ProjectId="@ProjectId" />
 
 @code {

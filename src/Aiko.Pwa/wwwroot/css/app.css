@@ -1489,6 +1489,27 @@ html.flare-mode-dark .splash-mark i {
     color: var(--flare-color-on-surface-variant2);
 }
 
+/* The row is the control's visible frame, so focus is drawn there: the input and select inside it have no
+   outline of their own. Without this the keyboard position disappears on the prompt and code fields. */
+.aiko-code-row:focus-within,
+.aiko-terminal:focus-within {
+    outline: 2px solid var(--flare-color-primary);
+    outline-offset: 1px;
+}
+
+/* A heading that exists for the document outline and the focus-on-navigate target, not for the eye. */
+.aiko-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 /* The prompt editor: a dark plane with a header bar (the window dots, the file-like name, what it holds)
    over a borderless code area, as the design draws aiInstruction. */
 .aiko-terminal {

@@ -252,6 +252,15 @@
   <data name="Refresh" xml:space="preserve">
     <value>Refresh</value>
   </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="InterfaceErrorTitle" xml:space="preserve">
+    <value>The interface stopped</value>
+  </data>
+  <data name="InterfaceErrorHint" xml:space="preserve">
+    <value>Something went wrong while drawing this page. Retry; if it happens again, reload the app.</value>
+  </data>
   <data name="MarkdownPreview" xml:space="preserve">
     <value>Markdown preview</value>
   </data>
