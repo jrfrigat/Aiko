@@ -1357,7 +1357,8 @@ static async Task<int> WorkflowAsync(string[] args)
         workflow.Description,
         workflow.Icon,
         workflow.Color,
-        workflow.BlendsWithParent);
+        workflow.BlendsWithParent,
+        workflow.Order);
 
     using var http = await CreateDaemonClientAsync(ReadOption(args, "--port"));
     if (http is null)

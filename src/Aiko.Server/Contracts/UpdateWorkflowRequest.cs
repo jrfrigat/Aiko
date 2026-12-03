@@ -13,6 +13,7 @@ namespace Aiko.Server.Contracts;
 /// <param name="Icon">Card type icon id from the appearance catalog, or null for the default.</param>
 /// <param name="Color">Card type colour id from the appearance catalog, or null for the default.</param>
 /// <param name="BlendsWithParent">Whether a card of this type blends its score with its parents'.</param>
+/// <param name="Order">Where the type's section sits on the board; null keeps the stored order.</param>
 internal sealed record UpdateWorkflowRequest(
     string Title,
     IReadOnlyList<StageDefinition> Stages,
@@ -20,7 +21,8 @@ internal sealed record UpdateWorkflowRequest(
     string? Description = null,
     string? Icon = null,
     string? Color = null,
-    bool BlendsWithParent = false);
+    bool BlendsWithParent = false,
+    int? Order = null);
 
 /// <summary>
 /// Creates a workflow the project does not have yet - one new card type, with its own pipeline.
@@ -32,6 +34,7 @@ internal sealed record UpdateWorkflowRequest(
 /// <param name="Icon">Card type icon id from the appearance catalog, or null for the default.</param>
 /// <param name="Color">Card type colour id from the appearance catalog, or null for the default.</param>
 /// <param name="BlendsWithParent">Whether a card of this type blends its score with its parents'.</param>
+/// <param name="Order">Where the type's section sits on the board, or null to follow the file order.</param>
 internal sealed record CreateWorkflowRequest(
     string Id,
     string Title,
@@ -39,4 +42,5 @@ internal sealed record CreateWorkflowRequest(
     string? Description = null,
     string? Icon = null,
     string? Color = null,
-    bool BlendsWithParent = false);
+    bool BlendsWithParent = false,
+    int? Order = null);

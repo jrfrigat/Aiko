@@ -2160,6 +2160,12 @@
   <data name="CardTypeColor" xml:space="preserve">
     <value>Цвет</value>
   </data>
+  <data name="CardTypeOrder" xml:space="preserve">
+    <value>Порядок на доске</value>
+  </data>
+  <data name="CardTypeOrderHint" xml:space="preserve">
+    <value>Меньшие числа идут раньше. Пусто — место типа в порядке workflow проекта.</value>
+  </data>
   <data name="TypeBlendsWithParent" xml:space="preserve">
     <value>Смешивает оценку с родителями</value>
   </data>

@@ -31,7 +31,7 @@ internal static class WorkflowEndpoints
                 HttpRequest httpRequest,
                 CancellationToken cancellationToken) =>
             {
-                if (Validate(workflowId: request.Id, request.Title, request.Stages) is { } invalid)
+                if (Validate(workflowId: request.Id, request.Title, request.Stages, request.Order) is { } invalid)
                 {
                     return invalid;
                 }
@@ -44,7 +44,8 @@ internal static class WorkflowEndpoints
                     Normalize(request.Description),
                     AppearanceCatalog.NormalizeIcon(request.Icon),
                     AppearanceCatalog.NormalizeColor(request.Color),
-                    request.BlendsWithParent);
+                    request.BlendsWithParent,
+                    request.Order);
 
                 try
                 {
@@ -80,7 +81,7 @@ internal static class WorkflowEndpoints
                 HttpRequest httpRequest,
                 CancellationToken cancellationToken) =>
             {
-                if (Validate(workflowId, request.Title, request.Stages) is { } invalid)
+                if (Validate(workflowId, request.Title, request.Stages, request.Order) is { } invalid)
                 {
                     return invalid;
                 }
@@ -133,7 +134,8 @@ internal static class WorkflowEndpoints
                     Normalize(request.Description),
                     AppearanceCatalog.NormalizeIcon(request.Icon),
                     AppearanceCatalog.NormalizeColor(request.Color),
-                    request.BlendsWithParent);
+                    request.BlendsWithParent,
+                    request.Order);
                 try
                 {
                     await definitions.SaveWorkflowAsync(
@@ -289,21 +291,27 @@ internal static class WorkflowEndpoints
     }
 
     /// <summary>
-    /// The checks a create and an update share: the id, the title and the stages are required, and the
-    /// pipeline must begin with the reserved <c>backlog</c> stage and end with the reserved <c>done</c> stage.
-    /// Returns the failure result, or null when the request may proceed. Shared with the template endpoints,
-    /// which apply the same rules.
+    /// The checks a create and an update share: the id, the title and the stages are required, the board order
+    /// must not be negative, and the pipeline must begin with the reserved <c>backlog</c> stage and end with the
+    /// reserved <c>done</c> stage. Returns the failure result, or null when the request may proceed. Shared with
+    /// the template endpoints, which apply the same rules.
     /// </summary>
     internal static IResult? Validate(
         string workflowId,
         string? title,
-        IReadOnlyList<StageDefinition>? stages)
+        IReadOnlyList<StageDefinition>? stages,
+        int? order = null)
     {
         if (string.IsNullOrWhiteSpace(workflowId) || string.IsNullOrWhiteSpace(title) ||
             stages is null || stages.Count == 0)
         {
             return Results.BadRequest(new ErrorResponse(
                 "Workflow id, title and at least one stage are required."));
+        }
+
+        if (order is < 0)
+        {
+            return Results.BadRequest(new ErrorResponse("Workflow order must not be negative."));
         }
 
         // The reserved-stage rule is the engine's own, so it is asked rather than restated: the id must be

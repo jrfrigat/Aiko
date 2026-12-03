@@ -136,7 +136,8 @@
                     workflow.Description,
                     workflow.Icon,
                     workflow.Color,
-                    workflow.BlendsWithParent),
+                    workflow.BlendsWithParent,
+                    workflow.Order),
                 PwaJson.Options);
             if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
             {
@@ -176,7 +177,8 @@
                     workflow.Description,
                     workflow.Icon,
                     workflow.Color,
-                    workflow.BlendsWithParent),
+                    workflow.BlendsWithParent,
+                    workflow.Order),
                 PwaJson.Options);
             if (!response.IsSuccessStatusCode)
             {

@@ -57,7 +57,8 @@ internal static class BuiltInProjectTemplate
             + "container the work of others belongs to, its score says how much of that outcome exists, and it is "
             + "finished when its children are.",
             "layers",
-            "info");
+            "info",
+            Order: 10);
 
     private static WorkflowDefinition StoryWorkflow() =>
         new(
@@ -88,7 +89,8 @@ internal static class BuiltInProjectTemplate
             + "Its app-point and user-point say why it matters; its complete score is re-scored after every "
             + "piece of work.",
             "account-tree",
-            "primary");
+            "primary",
+            Order: 20);
 
     private static WorkflowDefinition TaskWorkflow() =>
         new(
@@ -132,7 +134,8 @@ internal static class BuiltInProjectTemplate
             + "Its complete score is recalculated after each run, so the board shows what is actually done.",
             "check-circle",
             "tertiary",
-            BlendsWithParent: true);
+            BlendsWithParent: true,
+            Order: 30);
 
     private static StageDefinition Stage(
         string id,

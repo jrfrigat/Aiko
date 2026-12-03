@@ -2160,6 +2160,12 @@
   <data name="CardTypeColor" xml:space="preserve">
     <value>Colour</value>
   </data>
+  <data name="CardTypeOrder" xml:space="preserve">
+    <value>Board order</value>
+  </data>
+  <data name="CardTypeOrderHint" xml:space="preserve">
+    <value>Lower numbers come first. Empty keeps the type's place in the project's workflow order.</value>
+  </data>
   <data name="TypeBlendsWithParent" xml:space="preserve">
     <value>Blends with its parents' score</value>
   </data>

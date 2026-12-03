@@ -22,7 +22,10 @@ The board shows the project's cards as one section per card type the project dec
 control in its toolbar narrows the page: **Combined** means no filter at all, and one or more types may be
 picked at once, so two pipelines can be read side by side. The choice is a filter on this page and not a
 route of its own, so the address stays `/p/<project>/board` while it changes. The list is built from the
-project's workflows, so a type you added yourself appears here immediately and without a code change. Drag a
+project's workflows, so a type you added yourself appears here immediately and without a code change. Its
+sections follow the project's own order - the **Board order** set on the card type in the workflow editor,
+then the order of the workflow documents - not the alphabetical order of their translated titles; the
+combined view reads the same list. Drag a
 card between columns to move it to another stage: a card is
 picked up by its handle icon, while a plain click opens the card's page. The move is saved with optimistic
 concurrency; if the card changed elsewhere, the UI asks you to reload.

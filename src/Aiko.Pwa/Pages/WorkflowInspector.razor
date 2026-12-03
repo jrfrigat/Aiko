@@ -119,6 +119,13 @@
                                  SelectedTemplate="@ColorOption" />
             </FlareStack>
 
+            <AikoNumberField Label="@Loc.Get("CardTypeOrder")"
+                             Hint="@Loc.Get("CardTypeOrderHint")"
+                             Min="0"
+                             Step="1"
+                             Value="@Order"
+                             ValueChanged="OnOrderChanged" />
+
             @* The type's behaviour, declared as data: this flag is what makes a type the atomic work whose
                score rolls up into its parents, without the engine knowing the type by name. *@
             <FlareStack Gap="FlareSpacing.XXSmall">
@@ -585,12 +592,14 @@
     private string? _workflowIcon;
     private string? _workflowColor;
     private bool _workflowBlendsWithParent;
+    private int? _workflowOrder;
     private string? _newTypeId;
     private string? _newTypeTitle;
     private string? _newTypeDescription;
     private string? _newTypeIcon;
     private string? _newTypeColor;
     private bool _newTypeBlendsWithParent;
+    private int? _newTypeOrder;
     private bool _creatingType;
     private bool _deleteTypeConfirm;
 
@@ -632,6 +641,29 @@
     /// Whether a card of the type being edited blends its score with its parents, chosen the same way as
     /// <see cref="PickedIcon"/>: the draft's flag while the draft tab is open, the type's otherwise.
     /// </summary>
+    /// <summary>
+    /// The board order the field edits: the draft's while the draft tab is open, the type's otherwise. Null
+    /// keeps the workflow document's own place in the order.
+    /// </summary>
+    private int? Order
+    {
+        get => _newTypePanelOpen ? _newTypeOrder : _workflowOrder;
+        set
+        {
+            if (_newTypePanelOpen)
+            {
+                _newTypeOrder = value;
+            }
+            else
+            {
+                _workflowOrder = value;
+            }
+        }
+    }
+
+    private void OnOrderChanged(decimal? value) =>
+        Order = value is null ? null : (int)value.Value;
+
     private bool BlendsWithParent
     {
         get => _newTypePanelOpen ? _newTypeBlendsWithParent : _workflowBlendsWithParent;
@@ -696,6 +728,7 @@
         _newTypeIcon = null;
         _newTypeColor = null;
         _newTypeBlendsWithParent = false;
+        _newTypeOrder = null;
     }
 
     private StageDraft? SelectedStage => _selectedStage ?? _stages.FirstOrDefault();
@@ -804,6 +837,7 @@
         _workflowIcon = workflow.Icon;
         _workflowColor = workflow.Color;
         _workflowBlendsWithParent = workflow.BlendsWithParent;
+        _workflowOrder = workflow.Order;
         _stages = workflow.Stages
             .OrderBy(stage => stage.Order)
             .Select(StageDraft.FromDefinition)
@@ -916,7 +950,8 @@
                 Description = TrimOrNull(_workflowDescription),
                 Icon = AppearanceCatalog.NormalizeIcon(_workflowIcon),
                 Color = AppearanceCatalog.NormalizeColor(_workflowColor),
-                BlendsWithParent = _workflowBlendsWithParent
+                BlendsWithParent = _workflowBlendsWithParent,
+                Order = _workflowOrder
             });
             if (failure is not null)
             {
@@ -1022,7 +1057,8 @@
                 Description = TrimOrNull(_workflowDescription),
                 Icon = AppearanceCatalog.NormalizeIcon(_workflowIcon),
                 Color = AppearanceCatalog.NormalizeColor(_workflowColor),
-                BlendsWithParent = _workflowBlendsWithParent
+                BlendsWithParent = _workflowBlendsWithParent,
+                Order = _workflowOrder
             });
             if (failure is not null)
             {
@@ -1184,7 +1220,8 @@
             TrimOrNull(_newTypeDescription),
             AppearanceCatalog.NormalizeIcon(_newTypeIcon),
             AppearanceCatalog.NormalizeColor(_newTypeColor),
-            _newTypeBlendsWithParent);
+            _newTypeBlendsWithParent,
+            _newTypeOrder);
 
         _creatingType = true;
         try

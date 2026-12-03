@@ -944,16 +944,19 @@ public class RestApiSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerF
         });
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
 
-        // Changing only the title keeps every stage and bumps the revision.
+        // Changing only the title keeps every stage and bumps the revision; the order the document was read
+        // with travels with it, as a client replacing the document sends what it read.
         using var renamed = await http.PutAsJsonAsync($"api/v1/projects/{project}/workflows/task", new
         {
             title = "Task pipeline",
             stages,
-            expectedRevision = revision
+            expectedRevision = revision,
+            order = workflow.GetProperty("order").GetInt32()
         });
         Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
         var renamedBody = await renamed.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Task pipeline", renamedBody.GetProperty("title").GetString());
+        Assert.Equal(workflow.GetProperty("order").GetInt32(), renamedBody.GetProperty("order").GetInt32());
         Assert.Equal(revision + 1, renamedBody.GetProperty("revision").GetInt64());
 
         // An unknown workflow is a 404.
@@ -990,7 +993,8 @@ public class RestApiSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerF
                 description = workflow.GetProperty("description").GetString(),
                 icon = workflow.GetProperty("icon").GetString(),
                 color = workflow.GetProperty("color").GetString(),
-                blendsWithParent = workflow.GetProperty("blendsWithParent").GetBoolean()
+                blendsWithParent = workflow.GetProperty("blendsWithParent").GetBoolean(),
+                order = workflow.GetProperty("order").GetInt32()
             });
 
         // Writing the document back unchanged is accepted, and the revision moves on: the body was read as

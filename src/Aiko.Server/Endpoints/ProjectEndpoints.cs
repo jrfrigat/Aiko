@@ -181,7 +181,7 @@ internal static class ProjectEndpoints
                 IProjectTemplateStore templates,
                 CancellationToken cancellationToken) =>
             {
-                if (WorkflowEndpoints.Validate(workflowId, request.Title, request.Stages) is { } invalid)
+                if (WorkflowEndpoints.Validate(workflowId, request.Title, request.Stages, request.Order) is { } invalid)
                 {
                     return invalid;
                 }
@@ -217,7 +217,8 @@ internal static class ProjectEndpoints
                     string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                     AppearanceCatalog.NormalizeIcon(request.Icon),
                     AppearanceCatalog.NormalizeColor(request.Color),
-                    request.BlendsWithParent);
+                    request.BlendsWithParent,
+                    request.Order);
                 // A template has no cards, so the "stage still contains cards" rule of the project endpoint
                 // has nothing to check here: a template's pipeline is a starting point, not a live board.
                 var workflows = template.Workflows
@@ -239,7 +240,7 @@ internal static class ProjectEndpoints
                 IProjectTemplateStore templates,
                 CancellationToken cancellationToken) =>
             {
-                if (WorkflowEndpoints.Validate(request.Id, request.Title, request.Stages) is { } invalid)
+                if (WorkflowEndpoints.Validate(request.Id, request.Title, request.Stages, request.Order) is { } invalid)
                 {
                     return invalid;
                 }
@@ -268,7 +269,8 @@ internal static class ProjectEndpoints
                     string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
                     AppearanceCatalog.NormalizeIcon(request.Icon),
                     AppearanceCatalog.NormalizeColor(request.Color),
-                    request.BlendsWithParent);
+                    request.BlendsWithParent,
+                    request.Order);
 
                 await templates.WriteAsync(
                     template with

@@ -38,8 +38,17 @@ public sealed class FileProjectDefinitionStore(IProjectCatalog projects) : IProj
             ProjectJsonContext.Default.BoardProjectionDefinition,
             cancellationToken);
 
+        // The board reads the project's own order: an explicit Order first, then the workflow documents in
+        // the order they were enumerated (file order). Title is deliberately not a sort key - a translated
+        // title is a label, not a place in the hierarchy.
+        var orderedWorkflows = workflows
+            .Select((workflow, index) => (workflow, index))
+            .OrderBy(entry => entry.workflow.Order ?? int.MaxValue)
+            .ThenBy(entry => entry.index)
+            .Select(entry => entry.workflow)
+            .ToArray();
         return new ProjectBoardDefinition(
-            workflows.OrderBy(workflow => workflow.Title, StringComparer.Ordinal).ToArray(),
+            orderedWorkflows,
             projections.OrderBy(projection => projection.Title, StringComparer.Ordinal).ToArray());
     }
 
@@ -374,6 +383,12 @@ public sealed class FileProjectDefinitionStore(IProjectCatalog projects) : IProj
     {
         FileSystemSafeIdentifiers.Validate(workflow.Id, "workflow");
         ArgumentException.ThrowIfNullOrWhiteSpace(workflow.Title);
+        if (workflow.Order is < 0)
+        {
+            throw new ArgumentException(
+                "Workflow order must not be negative.",
+                nameof(workflow));
+        }
         if (workflow.Stages is null || workflow.Stages.Count == 0)
         {
             throw new ArgumentException("A workflow must contain at least one stage.", nameof(workflow));

@@ -28,6 +28,11 @@ namespace Aiko.Domain.Workflow;
 /// Whether a card of this type blends its own score with the maximum parent value instead of keeping its own.
 /// Declared here as data, so the projector reads a flag rather than comparing a kind to a name.
 /// </param>
+/// <param name="Order">
+/// Where this type's section sits on the board, or null to keep the workflow document's own order. The board
+/// sorts by this value rather than by the translated title, so "Projects, Tasks, Works" stays in that order
+/// in every language.
+/// </param>
 public sealed record WorkflowDefinition(
     string Id,
     string Title,
@@ -36,7 +41,8 @@ public sealed record WorkflowDefinition(
     string? Description = null,
     string? Icon = null,
     string? Color = null,
-    bool BlendsWithParent = false)
+    bool BlendsWithParent = false,
+    int? Order = null)
 {
     /// <summary>
     /// The stage every workflow starts its cards in. Not a column a user may remove: a pipeline without it

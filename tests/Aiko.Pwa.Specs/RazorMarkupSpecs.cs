@@ -1532,6 +1532,36 @@ public sealed class RazorMarkupSpecs
         }
     }
 
+    [Fact]
+    public void The_board_keeps_the_projects_workflow_order_instead_of_sorting_by_title()
+    {
+        var root = FindRepositoryRoot();
+        var view = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "BoardView.razor"));
+        var inspector = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "WorkflowInspector.razor"));
+        var requests = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Contracts", "PwaRequests.cs"));
+
+        // The snapshot carries the project's order (explicit board order, then document order). A second
+        // alphabetical sort here is what used to turn "Projects, Tasks, Works" into "Tasks, Projects, Works".
+        Assert.DoesNotContain("OrderBy(workflow => workflow.Title", view, StringComparison.Ordinal);
+        Assert.Contains("State.Board?.Workflows.ToArray()", view, StringComparison.Ordinal);
+
+        // The order is configurable from the workflow editor and travels in both write requests.
+        Assert.Contains("CardTypeOrder", inspector, StringComparison.Ordinal);
+        Assert.Contains("Order = _workflowOrder", inspector, StringComparison.Ordinal);
+        Assert.Contains("int? Order = null", requests, StringComparison.Ordinal);
+
+        // Every screen that replaces a workflow sends the order it read: one that dropped the field would
+        // return the type to document order the next time someone saved it there.
+        foreach (var page in new[] { "WorkflowPage.razor", "AppSettingsPage.razor", "ProjectSettingsPage.razor" })
+        {
+            var markup = File.ReadAllText(Path.Combine(root, "src", "Aiko.Pwa", "Pages", page));
+            Assert.Contains("workflow.Order", markup, StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>
     /// Walks up from this assembly to the solution file, the same way the daemon fixture does.
     /// </summary>

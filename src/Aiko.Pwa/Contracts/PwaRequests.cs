@@ -167,7 +167,8 @@ internal sealed record UpdateWorkflowRequest(
     string? Description = null,
     string? Icon = null,
     string? Color = null,
-    bool BlendsWithParent = false);
+    bool BlendsWithParent = false,
+    int? Order = null);
 
 /// <summary>Creates a workflow the project does not have yet: one new card type with its own pipeline.</summary>
 internal sealed record CreateWorkflowRequest(
@@ -177,7 +178,8 @@ internal sealed record CreateWorkflowRequest(
     string? Description = null,
     string? Icon = null,
     string? Color = null,
-    bool BlendsWithParent = false);
+    bool BlendsWithParent = false,
+    int? Order = null);
 
 /// <summary>Creates a template by copying one that exists.</summary>
 internal sealed record CreateTemplateRequest(string SourceId, string TemplateId, string? Name = null);

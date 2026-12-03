@@ -43,6 +43,10 @@ internal sealed partial class CliJsonContext : JsonSerializerContext;
 /// <param name="Icon">Card type icon id, or null for the default.</param>
 /// <param name="Color">Card type colour id, or null for the default.</param>
 /// <param name="BlendsWithParent">Whether a card of this type blends its score with its parents'.</param>
+/// <param name="Order">
+/// Where the type's section sits on the board, or null for the document order. The command sends the document
+/// it read, so this travels with it rather than being dropped on the way.
+/// </param>
 internal sealed record WorkflowUpdate(
     string Title,
     IReadOnlyList<StageDefinition> Stages,
@@ -50,7 +54,8 @@ internal sealed record WorkflowUpdate(
     string? Description = null,
     string? Icon = null,
     string? Color = null,
-    bool BlendsWithParent = false);
+    bool BlendsWithParent = false,
+    int? Order = null);
 
 /// <summary>
 /// The body of <c>POST /api/v1/templates/from-project</c>: a project's settings, pipelines, projections and

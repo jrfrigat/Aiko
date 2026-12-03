@@ -585,11 +585,13 @@ else
     private bool IsFiltered => _pickedKinds.Count > 0;
 
     /// <summary>
-    /// The card types the board may show, from the project's own workflows: a type is a workflow, so a
-    /// type the user adds gets its own button without the board knowing its name.
+    /// The card types the board may show, from the project's own workflows in the project's own order: a
+    /// type is a workflow, so a type the user adds gets its own button without the board knowing its name.
+    /// The snapshot already carries the order (explicit board order, then document order); sorting by the
+    /// translated title here would turn a hierarchy into an alphabet.
     /// </summary>
     private IReadOnlyList<WorkflowDefinition> TypeChoices =>
-        State.Board?.Workflows.OrderBy(workflow => workflow.Title, StringComparer.Ordinal).ToArray() ?? [];
+        State.Board?.Workflows.ToArray() ?? [];
 
     private bool IsPicked(WorkflowDefinition type) => _pickedKinds.Contains(type.CardType);
 
