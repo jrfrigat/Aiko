@@ -396,6 +396,24 @@
   <data name="BoardUpdateFailed" xml:space="preserve">
     <value>Не удалось обновить доску</value>
   </data>
+  <data name="ActionFailedTitle" xml:space="preserve">
+    <value>Действие не выполнено</value>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Закрыть</value>
+  </data>
+  <data name="DaemonNotFound" xml:space="preserve">
+    <value>Демон не нашёл запрошенное.</value>
+  </data>
+  <data name="DaemonConflict" xml:space="preserve">
+    <value>Запрос конфликтует с более новым изменением. Перезагрузите и повторите.</value>
+  </data>
+  <data name="DaemonForbidden" xml:space="preserve">
+    <value>Демон отклонил это действие.</value>
+  </data>
+  <data name="DaemonUnavailable" xml:space="preserve">
+    <value>Демон недоступен. Запустите его командой aiko и повторите.</value>
+  </data>
   <data name="DaemonTimeoutHint" xml:space="preserve">
     <value>Демон не ответил вовремя. Нажмите «Обновить», чтобы попробовать снова.</value>
   </data>

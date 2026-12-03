@@ -21,14 +21,25 @@ internal static class FailureText
 
     /// <summary>
     /// The message to show for <paramref name="exception"/>: the pairing hint for an unauthorised response,
-    /// the deadline hint for a request the client gave up on, the exception's own text otherwise.
+    /// the deadline hint for a request the client gave up on, the code's own text for another refusal, and
+    /// "daemon unavailable" when the request never reached one.
     /// </summary>
-    public static string Describe(Exception exception) =>
-        exception is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized }
-            ? Loc.Get("NotPairedHint")
-            : IsTimedOut(exception)
-                ? Loc.Get("DaemonTimeoutHint")
-                : exception.Message;
+    public static string Describe(Exception exception) => exception switch
+    {
+        HttpRequestException { StatusCode: HttpStatusCode.Unauthorized } => Loc.Get("NotPairedHint"),
+        HttpRequestException { StatusCode: HttpStatusCode.NotFound } => Loc.Get("DaemonNotFound"),
+        HttpRequestException { StatusCode: HttpStatusCode.Conflict } => Loc.Get("DaemonConflict"),
+        HttpRequestException { StatusCode: HttpStatusCode.Forbidden } => Loc.Get("DaemonForbidden"),
+        HttpRequestException { StatusCode: { } status } when (int)status >= 500 =>
+            Loc.Get("DaemonUnavailable"),
+        HttpRequestException { StatusCode: { } status } =>
+            Loc.Format("ServerRejectedChanges", (int)status),
+        HttpRequestException { StatusCode: null } when IsTimedOut(exception) =>
+            Loc.Get("DaemonTimeoutHint"),
+        HttpRequestException { StatusCode: null } => Loc.Get("DaemonUnavailable"),
+        _ when IsTimedOut(exception) => Loc.Get("DaemonTimeoutHint"),
+        _ => exception.Message
+    };
 
     /// <summary>
     /// Whether the request ended because the client's own deadline passed rather than because the daemon

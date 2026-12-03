@@ -2522,7 +2522,13 @@
                 $"api/v1/projects/{Uri.EscapeDataString(Card.Reference.ProjectId)}/cards/{Uri.EscapeDataString(Card.Reference.CardId)}/archive",
                 new ArchiveCardRequest(archived, Card.Revision),
                 PwaJson.Options);
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+            {
+                _executionMessage = Loc.Format(
+                    "ArchiveFailed", Card.Reference.CardId, await ApiFailure.ReadAsync(response));
+                _executionError = true;
+                return;
+            }
         }
         catch (Exception exception)
         {
@@ -2625,7 +2631,15 @@
         try
         {
             using var response = await Http.PostAsJsonAsync(url, body, PwaJson.Options);
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+            {
+                // The daemon's own words are the reason a start or a transition was refused; showing the
+                // runtime's status-code key instead tells the person nothing they can act on.
+                _executionMessage = await ApiFailure.ReadAsync(response);
+                _executionError = true;
+                return;
+            }
+
             await LoadExecutionsAsync(includeDiff: false);
         }
         catch (Exception exception)

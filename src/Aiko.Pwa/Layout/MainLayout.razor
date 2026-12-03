@@ -349,9 +349,21 @@
 
             @if (State.Error is { Length: > 0 } error)
             {
-                <FlareAlert Severity="AlertSeverity.Error"
-                            Variant="AlertVariant.Outlined"
-                            Title="@Loc.Get("BoardUpdateFailed")">@error</FlareAlert>
+                <FlareStack Gap="FlareSpacing.XSmall">
+                    <FlareAlert Severity="AlertSeverity.Error"
+                                Variant="AlertVariant.Outlined"
+                                Title="@Loc.Get("ActionFailedTitle")">@error</FlareAlert>
+                    <FlareStack Row="true" Gap="FlareSpacing.XSmall">
+                        <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                                     OnClick="RetryAfterErrorAsync">
+                            <ChildContent>@Loc.Get("Retry")</ChildContent>
+                        </FlareButton>
+                        <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                                     OnClick="DismissErrorAsync">
+                            <ChildContent>@Loc.Get("Dismiss")</ChildContent>
+                        </FlareButton>
+                    </FlareStack>
+                </FlareStack>
             }
 
             @* The skip link's destination. It has no classes of its own: the pages inside keep the grid
@@ -590,6 +602,12 @@
 
     /// <summary>Rebuilds the page after an ErrorBoundary caught a rendering failure.</summary>
     private void RecoverFromError() => _pageBoundary?.Recover();
+
+    /// <summary>Re-reads the shell and the open board after a refusal, so the screen shows what the daemon says.</summary>
+    private Task RetryAfterErrorAsync() => State.ReloadAsync();
+
+    /// <summary>Removes the message without touching the screen behind it.</summary>
+    private Task DismissErrorAsync() => State.ClearErrorAsync();
 
     private void ToggleProjectMenu() => _projectMenuOpen = !_projectMenuOpen;
 

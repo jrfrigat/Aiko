@@ -457,7 +457,13 @@ else
                 $"api/v1/projects/{Uri.EscapeDataString(board.Project.Id)}/cards/archive-finished",
                 new ArchiveFinishedCardsRequest(),
                 PwaJson.Options);
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+            {
+                _archiveMessage = Loc.Format(
+                    "ArchiveFinishedFailed", await ApiFailure.ReadAsync(response));
+                return;
+            }
+
             var result = await response.Content.ReadFromJsonAsync<ArchiveFinishedCardsResponse>(
                 PwaJson.Options);
             _archiveRefused = result?.Refused.Count ?? 0;
@@ -710,23 +716,35 @@ else
         }
 
         _restoring = true;
+        string? failure = null;
         try
         {
             using var response = await Http.PutAsJsonAsync(
                 $"api/v1/projects/{Uri.EscapeDataString(board.Project.Id)}/cards/{Uri.EscapeDataString(card.Reference.CardId)}/archive",
                 new ArchiveCardRequest(Archived: false, card.Revision),
                 PwaJson.Options);
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+            {
+                failure = Loc.Format(
+                    "ArchiveFailed", card.Reference.CardId, await ApiFailure.ReadAsync(response));
+            }
         }
         catch (Exception exception)
         {
-            await State.ReportErrorAsync(
-                Loc.Format("ArchiveFailed", card.Reference.CardId, FailureText.Describe(exception)));
+            failure = Loc.Format(
+                "ArchiveFailed", card.Reference.CardId, FailureText.Describe(exception));
         }
         finally
         {
             _restoring = false;
+            // The board is read before the refusal is shown: a successful read clears the shell's message, so
+            // reporting first would be undone by the refresh every action schedules.
             await State.LoadBoardAsync();
+        }
+
+        if (failure is not null)
+        {
+            await State.ReportErrorAsync(failure);
         }
     }
 
@@ -960,20 +978,30 @@ else
             return;
         }
 
+        string? failure = null;
         try
         {
             using var response = await Http.PutAsJsonAsync(
                 $"api/v1/projects/{Uri.EscapeDataString(board.Project.Id)}/cards/{Uri.EscapeDataString(card.Reference.CardId)}/stage",
                 new MoveCardRequest(move.StageId, card.Revision),
                 PwaJson.Options);
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+            {
+                failure = Loc.Format(
+                    "MoveFailed", card.Reference.CardId, await ApiFailure.ReadAsync(response));
+            }
+
             await State.LoadBoardAsync();
         }
         catch (Exception exception)
         {
-            await State.ReportErrorAsync(
-                Loc.Format("MoveFailed", card.Reference.CardId, FailureText.Describe(exception)));
+            failure = Loc.Format("MoveFailed", card.Reference.CardId, FailureText.Describe(exception));
             await State.LoadBoardAsync();
+        }
+
+        if (failure is not null)
+        {
+            await State.ReportErrorAsync(failure);
         }
     }
 }

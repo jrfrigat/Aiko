@@ -1562,6 +1562,54 @@ public sealed class RazorMarkupSpecs
         }
     }
 
+    [Fact]
+    public void A_refusal_shows_the_daemons_reason_and_survives_the_reload()
+    {
+        var root = FindRepositoryRoot();
+        var board = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "BoardView.razor"));
+        var inspector = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "CardInspector.razor"));
+        var layout = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Layout", "MainLayout.razor"));
+        var failure = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Services", "ApiFailure.cs"));
+
+        // The daemon's own words travel through one reader instead of EnsureSuccessStatusCode, whose text in
+        // WASM is a resource key such as "net_http_message_not_success_statuscode_reason, 409".
+        Assert.Contains("ErrorResponse", failure, StringComparison.Ordinal);
+        Assert.Contains("DaemonConflict", failure, StringComparison.Ordinal);
+        Assert.Contains("DaemonUnavailable", failure, StringComparison.Ordinal);
+        Assert.Contains("ApiFailure.ReadAsync", board, StringComparison.Ordinal);
+        Assert.Contains("ApiFailure.ReadAsync", inspector, StringComparison.Ordinal);
+        Assert.DoesNotContain("response.EnsureSuccessStatusCode()", board, StringComparison.Ordinal);
+
+        // A successful board reload clears the shell's message, so the action's refusal is reported after the
+        // reload rather than before it.
+        var reload = board.LastIndexOf("await State.LoadBoardAsync();", StringComparison.Ordinal);
+        var report = board.LastIndexOf("await State.ReportErrorAsync(failure);", StringComparison.Ordinal);
+        Assert.True(reload >= 0 && report > reload, "The refusal must be reported after the board is re-read.");
+
+        // The banner names what failed and offers both ways out.
+        Assert.Contains("ActionFailedTitle", layout, StringComparison.Ordinal);
+        Assert.Contains("RetryAfterErrorAsync", layout, StringComparison.Ordinal);
+        Assert.Contains("DismissErrorAsync", layout, StringComparison.Ordinal);
+
+        foreach (var resource in new[] { "Loc.resx", "Loc.ru.resx" })
+        {
+            var resx = File.ReadAllText(
+                Path.Combine(root, "src", "Aiko.Pwa", "Resources", resource));
+            foreach (var key in new[]
+                     {
+                         "DaemonNotFound", "DaemonConflict", "DaemonForbidden",
+                         "DaemonUnavailable", "ActionFailedTitle", "Dismiss"
+                     })
+            {
+                Assert.Contains($"name=\"{key}\"", resx, StringComparison.Ordinal);
+            }
+        }
+    }
+
     /// <summary>
     /// Walks up from this assembly to the solution file, the same way the daemon fixture does.
     /// </summary>

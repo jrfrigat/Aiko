@@ -396,6 +396,24 @@
   <data name="BoardUpdateFailed" xml:space="preserve">
     <value>Could not update the board</value>
   </data>
+  <data name="ActionFailedTitle" xml:space="preserve">
+    <value>Action failed</value>
+  </data>
+  <data name="Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="DaemonNotFound" xml:space="preserve">
+    <value>The daemon could not find what was asked for.</value>
+  </data>
+  <data name="DaemonConflict" xml:space="preserve">
+    <value>The request conflicted with a newer change. Reload and try again.</value>
+  </data>
+  <data name="DaemonForbidden" xml:space="preserve">
+    <value>The daemon refused this action.</value>
+  </data>
+  <data name="DaemonUnavailable" xml:space="preserve">
+    <value>The daemon is not reachable. Start it with aiko and try again.</value>
+  </data>
   <data name="DaemonTimeoutHint" xml:space="preserve">
     <value>The daemon did not answer in time. Refresh to try again.</value>
   </data>
