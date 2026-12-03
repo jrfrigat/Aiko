@@ -654,6 +654,15 @@
   <data name="StagesTitle" xml:space="preserve">
     <value>Статусы</value>
   </data>
+  <data name="WorkflowSections" xml:space="preserve">
+    <value>Разделы настройки</value>
+  </data>
+  <data name="WorkflowTypeSection" xml:space="preserve">
+    <value>Тип</value>
+  </data>
+  <data name="WorkflowStagesSection" xml:space="preserve">
+    <value>Этапы</value>
+  </data>
   <data name="AddStage" xml:space="preserve">
     <value>Добавить статус</value>
   </data>

@@ -875,6 +875,27 @@ html.flare-mode-dark .splash-mark i {
     gap: 0.375rem;
 }
 
+/* The workflow editor's two columns: the pipeline on the left, the selected stage's form on the right. The
+   form used to live in a drawer that covered the pipeline; here both are read together. Narrow screens stack
+   them, with the list first so picking a stage still comes before editing it. */
+.aiko-workflow-stages {
+    display: grid;
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    gap: var(--flare-spacing-6, 1rem);
+    align-items: start;
+}
+
+.aiko-workflow-stages__list,
+.aiko-workflow-stages__editor {
+    min-width: 0;
+}
+
+@media (max-width: 59.9375rem) {
+    .aiko-workflow-stages {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .aiko-stage {
     display: flex;
     align-items: stretch;

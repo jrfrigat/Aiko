@@ -654,6 +654,15 @@
   <data name="StagesTitle" xml:space="preserve">
     <value>Stages</value>
   </data>
+  <data name="WorkflowSections" xml:space="preserve">
+    <value>Workflow sections</value>
+  </data>
+  <data name="WorkflowTypeSection" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="WorkflowStagesSection" xml:space="preserve">
+    <value>Stages</value>
+  </data>
   <data name="AddStage" xml:space="preserve">
     <value>Add stage</value>
   </data>

@@ -1679,6 +1679,56 @@ public sealed class RazorMarkupSpecs
         Assert.DoesNotContain("SelectedProjectId", state[start..end], StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_workflow_editor_separates_the_type_from_its_pipeline()
+    {
+        var root = FindRepositoryRoot();
+        var inspector = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "WorkflowInspector.razor"));
+        var css = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "wwwroot", "css", "app.css"));
+
+        // Two sections behind one switch, named for a reader: the type's own fields, and its pipeline.
+        Assert.Contains("WorkflowSections", inspector, StringComparison.Ordinal);
+        Assert.Contains("WorkflowTypeSection", inspector, StringComparison.Ordinal);
+        Assert.Contains("WorkflowStagesSection", inspector, StringComparison.Ordinal);
+        Assert.Contains("_section == WorkflowSection.Type", inspector, StringComparison.Ordinal);
+        Assert.Contains("_section == WorkflowSection.Stages", inspector, StringComparison.Ordinal);
+
+        // The stage form sits beside the pipeline instead of opening over it.
+        Assert.Contains("aiko-workflow-stages", inspector, StringComparison.Ordinal);
+        Assert.Contains("aiko-workflow-stages__editor", inspector, StringComparison.Ordinal);
+        Assert.Contains("SelectStage(card)", inspector, StringComparison.Ordinal);
+        Assert.Contains("aria-current=", inspector, StringComparison.Ordinal);
+        Assert.DoesNotContain("<FlareDrawer", inspector, StringComparison.Ordinal);
+        Assert.DoesNotContain("OpenStageDrawer", inspector, StringComparison.Ordinal);
+
+        // Each section keeps the save button for what it edits.
+        Assert.Contains("SaveTypeAsync", inspector, StringComparison.Ordinal);
+        Assert.Contains("OnClick=\"SaveAsync\"", inspector, StringComparison.Ordinal);
+
+        // Two columns on the wide screen, one column below 60rem.
+        Assert.Contains(".aiko-workflow-stages {", css, StringComparison.Ordinal);
+        Assert.Contains(
+            "grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);",
+            css,
+            StringComparison.Ordinal);
+        Assert.Contains("@media (max-width: 59.9375rem)", css, StringComparison.Ordinal);
+
+        foreach (var resource in new[] { "Loc.resx", "Loc.ru.resx" })
+        {
+            var resx = File.ReadAllText(
+                Path.Combine(root, "src", "Aiko.Pwa", "Resources", resource));
+            foreach (var key in new[]
+                     {
+                         "WorkflowSections", "WorkflowTypeSection", "WorkflowStagesSection"
+                     })
+            {
+                Assert.Contains($"name=\"{key}\"", resx, StringComparison.Ordinal);
+            }
+        }
+    }
+
     /// <summary>
     /// Walks up from this assembly to the solution file, the same way the daemon fixture does.
     /// </summary>
