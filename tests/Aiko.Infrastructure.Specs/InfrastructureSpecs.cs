@@ -2291,6 +2291,74 @@ public class InfrastructureSpecs
     }
 
     [Fact]
+    public async Task Scope_overlap_policy_decides_whether_a_second_run_starts()
+    {
+        await WithInitializedProjectAsync(async context =>
+        {
+            var settings = new AppSettingsService(new FileAppSettingsStore(context.Catalog));
+            var executions = new SqliteExecutionCoordinator(
+                context.Catalog, context.Cards, context.Database, settings);
+
+            // Three scopes: two overlap each other, the third touches only the tests.
+            var first = CreateCard(context.Project.Id, "TASK-SCOPE-A", 1) with
+            {
+                DeclaredScopeFiles = ["src/**"]
+            };
+            var second = CreateCard(context.Project.Id, "TASK-SCOPE-B", 1) with
+            {
+                DeclaredScopeFiles = ["src/Foo/**"]
+            };
+            var disjoint = CreateCard(context.Project.Id, "TASK-SCOPE-C", 1) with
+            {
+                DeclaredScopeFiles = ["tests/**"]
+            };
+            await context.Cards.SaveAsync(first, 0, CancellationToken.None);
+            await context.Cards.SaveAsync(second, 0, CancellationToken.None);
+            await context.Cards.SaveAsync(disjoint, 0, CancellationToken.None);
+
+            async Task SavePolicyAsync(ActionPolicy policy) =>
+                await settings.SaveProjectAsync(
+                    context.Project.Id,
+                    new AppSettings(
+                        AppSettings.CurrentSchemaVersion,
+                        new ExecutionSettings(WorkspaceMode.Shared, 3, policy, ActionPolicy.Ask)),
+                    CancellationToken.None);
+
+            // Nothing runs yet, so the first start has nothing to conflict with.
+            await SavePolicyAsync(ActionPolicy.Deny);
+            var running = await executions.StartAsync(
+                first.Reference, "backlog", "claude-code", CancellationToken.None);
+            Assert.Null(running.ProgressSummary);
+
+            // Deny refuses the overlapping start and names the card that holds the files.
+            var denied = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await executions.StartAsync(second.Reference, "backlog", "claude-code", CancellationToken.None));
+            Assert.Contains("Deny", denied.Message, StringComparison.Ordinal);
+            Assert.Contains(first.Reference.CardId, denied.Message, StringComparison.Ordinal);
+
+            // Ask leaves the decision to the person: the start is refused, no execution is invented.
+            await SavePolicyAsync(ActionPolicy.Ask);
+            var asked = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await executions.StartAsync(second.Reference, "backlog", "claude-code", CancellationToken.None));
+            Assert.Contains("Ask", asked.Message, StringComparison.Ordinal);
+
+            // Allow starts and records the warning where the card page reads it.
+            await SavePolicyAsync(ActionPolicy.Allow);
+            var allowed = await executions.StartAsync(
+                second.Reference, "backlog", "claude-code", CancellationToken.None);
+            Assert.NotNull(allowed.ProgressSummary);
+            Assert.Contains(first.Reference.CardId, allowed.ProgressSummary!, StringComparison.Ordinal);
+            Assert.Contains("Allow", allowed.ProgressSummary!, StringComparison.Ordinal);
+
+            // A disjoint scope is not an overlap even under Deny.
+            await SavePolicyAsync(ActionPolicy.Deny);
+            var noOverlap = await executions.StartAsync(
+                disjoint.Reference, "backlog", "claude-code", CancellationToken.None);
+            Assert.Null(noOverlap.ProgressSummary);
+        });
+    }
+
+    [Fact]
     public async Task Commit_can_be_reported_after_the_stage_completed()
     {
         await WithInitializedProjectAsync(async context =>

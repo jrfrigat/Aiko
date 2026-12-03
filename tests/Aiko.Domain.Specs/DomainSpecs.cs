@@ -70,6 +70,9 @@ public class DomainSpecs
         Assert.True(ScopeMatcher.Matches("src/**", "src/Aiko.Server/Program.cs"));
         Assert.True(ScopeMatcher.Matches("tests/*/Program.cs", "tests/Specs/Program.cs"));
         Assert.False(ScopeMatcher.Matches("src/**", "docs/specification.md"));
+        // A separator is spelling: Windows-style patterns and paths match the same way.
+        Assert.True(ScopeMatcher.Matches(@"src\**", "src/Aiko.Server/Program.cs"));
+        Assert.True(ScopeMatcher.Matches("src/**", @"src\Aiko.Server\Program.cs"));
     }
 
     [Fact]
@@ -80,6 +83,10 @@ public class DomainSpecs
         Assert.True(ScopeMatcher.Overlaps("**", "src/**"));
         Assert.False(ScopeMatcher.Overlaps("src/**", "tests/**"));
         Assert.False(ScopeMatcher.Overlaps("a/*/c.cs", "a/b/d.cs"));
+        // Overlap is independent of which separator the author typed.
+        Assert.True(ScopeMatcher.Overlaps(@"src\**", "src/Aiko.Server/**"));
+        Assert.True(ScopeMatcher.Overlaps("src/**", @"src\Aiko.Server\**"));
+        Assert.False(ScopeMatcher.Overlaps(@"src\**", @"tests\**"));
     }
 
     [Fact]

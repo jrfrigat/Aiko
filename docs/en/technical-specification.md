@@ -597,6 +597,12 @@ index are shared, changes may conflict, mix into a commit and be misattributed.
 The scheduler checks leases, `blocks`, the run limit and scope overlap. External IDE changes are
 not blocked. When detected, the result is flagged as requiring attribution review.
 
+The overlap policy is enforced at start. `deny` refuses a second run whose declared scope can match the
+same path as an active run, and the message names the conflicting cards; `allow` starts it and records the
+same list as a warning in the execution's `ProgressSummary`; `ask` refuses the start and leaves the decision
+to the person - change the policy to `allow` or finish/pause the overlapping run. `ask` creates no execution
+waiting for attention: before the start there is no execution to put in that state.
+
 Worktree mode is added through an `IWorkspaceStrategy` without changing the domain. In it, the
 new agent after a handoff connects to the existing worktree of the StageExecution.
 
