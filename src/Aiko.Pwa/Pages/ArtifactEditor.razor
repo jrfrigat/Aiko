@@ -392,6 +392,10 @@
         }
         catch (Exception exception)
         {
+            // A document that could not be read is not left on screen as if it were the selected file.
+            _content = string.Empty;
+            _baseline = string.Empty;
+            _version = null;
             ShowError(Loc.Format("OpenFailed", exception.Message));
         }
         finally
@@ -565,13 +569,16 @@
         if (IsTextPath(_selectedPath))
         {
             await LoadDocumentAsync(_selectedPath);
-            _message = Loc.Format("ImportDone", _selectedPath);
         }
         else
         {
             _content = string.Empty;
             _baseline = string.Empty;
             _version = null;
+        }
+
+        if (!_hasError)
+        {
             _message = Loc.Format("ImportDone", _selectedPath);
         }
     }
