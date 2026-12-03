@@ -555,17 +555,32 @@
   <data name="DocumentsTitle" xml:space="preserve">
     <value>Documents</value>
   </data>
-  <data name="NewMarkdown" xml:space="preserve">
-    <value>New Markdown file</value>
+  <data name="ImportFile" xml:space="preserve">
+    <value>Import a file</value>
   </data>
-  <data name="AddDocHint" xml:space="preserve">
-    <value>Add a Markdown file for the request, the analysis or the result.</value>
+  <data name="ImportDone" xml:space="preserve">
+    <value>Imported {0}.</value>
   </data>
-  <data name="NewFile" xml:space="preserve">
-    <value>New file</value>
+  <data name="ImportCancelled" xml:space="preserve">
+    <value>The file was not replaced.</value>
   </data>
-  <data name="SavedFile" xml:space="preserve">
-    <value>Saved file</value>
+  <data name="ImportTooLarge" xml:space="preserve">
+    <value>The file is larger than {0} MB.</value>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>Could not import the file: {0}</value>
+  </data>
+  <data name="OverwriteImportConfirm" xml:space="preserve">
+    <value>A file named {0} already exists. Replace it?</value>
+  </data>
+  <data name="BinaryFileHint" xml:space="preserve">
+    <value>This is not a text file. Open it in its own program or download it.</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="ArtifactsEmpty" xml:space="preserve">
+    <value>No files yet. Add one with +.</value>
   </data>
   <data name="SaveDocument" xml:space="preserve">
     <value>Save document</value>
@@ -578,12 +593,6 @@
   </data>
   <data name="OpenFailed" xml:space="preserve">
     <value>Could not open the document: {0}</value>
-  </data>
-  <data name="InvalidPath" xml:space="preserve">
-    <value>Enter a relative path to a .md file.</value>
-  </data>
-  <data name="NewDocPrepared" xml:space="preserve">
-    <value>The new document is ready. Fill it in and save it.</value>
   </data>
   <data name="FileNotCreatedYet" xml:space="preserve">
     <value>The file does not exist yet. Saving adds it to the card folder.</value>
@@ -1273,7 +1282,7 @@
     <value>Artifacts</value>
   </data>
   <data name="ArtifactsHint" xml:space="preserve">
-    <value>The files this card owns, edited as Markdown</value>
+    <value>The files this card owns, opened from the tree</value>
   </data>
   <data name="RunsTitle" xml:space="preserve">
     <value>Runs</value>

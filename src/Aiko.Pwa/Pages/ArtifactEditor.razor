@@ -1,12 +1,13 @@
+@using System.Text.Json
 @inject HttpClient Http
 @inject IJSRuntime Js
+@inject NavigationManager Navigation
 
 @* A document with unsaved text is not left behind by a click: see ConfirmLeaveAsync. *@
 <NavigationLock ConfirmExternalNavigation="@HasUnsavedEdits" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
 
-@* Markdown artifact workbench. The document switcher is a FlareTabs bar (one tab per artifact, the tab
-   badge carries the artifact state) and the editor is a FlareCodeBlock, so both the tab strip and the
-   code surface are Flare's rather than hand-built lists and textareas. *@
+@* The card's artifacts as a tree on the left and the selected file on the right. Flare owns the tree and
+   the import button; the app owns the two-column layout, the state captions and the editor surface. *@
 <FlareStack Gap="FlareSpacing.Small">
     @if (ShowHeading)
     {
@@ -15,79 +16,106 @@
         </FlareText>
     }
 
-    <FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.XSmall" StretchFirst="true">
-        <AikoField Label="@Loc.Get("NewMarkdown")"
-                   Placeholder="architecture.md"
-                   Value="@_newPath"
-                   ValueChanged="value => _newPath = value" />
-        <FlareButton Variant="ButtonVariant.Outlined"
-                     Size="ButtonSize.Sm"
-                     OnClick="AddDocument">@Loc.Get("Add")</FlareButton>
-    </FlareStack>
+    <div class="aiko-artifacts">
+        <aside class="aiko-artifacts__tree">
+            <FlareStack Row="true" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.XSmall">
+                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                    @Loc.Get("FilesTitle")
+                </FlareText>
+                @* "+" imports any file into the card folder; the daemon asks before replacing a name. *@
+                <FlareFileUploadButton Variant="ButtonVariant.Text"
+                                       Size="ButtonSize.Sm"
+                                       ShowFileList="false"
+                                       MaxFiles="1"
+                                       MaxFileSize="@MaxImportBytes"
+                                       Text=""
+                                       AriaLabel="@Loc.Get("ImportFile")"
+                                       title="@Loc.Get("ImportFile")"
+                                       Loading="@_importing"
+                                       OnFilesChanged="ImportFilesAsync">
+                    <LeadingIcon><FlareIconView Value="@MaterialDesign3Icons.Regular.Add" /></LeadingIcon>
+                </FlareFileUploadButton>
+            </FlareStack>
 
-    @if (AvailablePaths.Count == 0)
-    {
-        <FlareAlert Severity="AlertSeverity.Info" Variant="AlertVariant.Text">@Loc.Get("AddDocHint")</FlareAlert>
-    }
-    else
-    {
-        @* Lazy: only the active document's panel is mounted, so the single _content field always belongs
-           to the tab the user is looking at. *@
-        <FlareTabs Variant="TabsVariant.Outlined" Lazy="true"
-                   ActiveIndex="_activeIndex"
-                   ActiveIndexChanged="OnActiveIndexChangedAsync">
-            @foreach (var path in AvailablePaths)
+            @if (AvailablePaths.Count == 0)
             {
-                <FlareTab Label="@path"
-                          Badge="@ArtifactState(path)"
-                          BadgeColor="@ArtifactStateColor(path)"
-                          Tooltip="@path">
-                    <FlareStack Gap="FlareSpacing.Small">
-                        <FlareStack Row="true" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.XSmall">
-                            <FlareStack Gap="FlareSpacing.None">
-                                <FlareText Element="span" Mono="true" Typo="TypographyScale.LabelMedium">@path</FlareText>
-                                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">
-                                    @(_version is null ? Loc.Get("NewFile") : Loc.Get("SavedFile"))
-                                </FlareText>
-                            </FlareStack>
-                            @* The document's own actions: read it as Markdown, open its folder, open it in the
-                               editor, or read it again. The Markdown button is a toggle - aria-pressed and the
-                               swapping glyph say which of the two surfaces is showing. *@
-                            <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.None">
-                                <FlareIconButton Variant="ButtonVariant.Text"
-                                                 Icon="@(_preview ? MaterialDesign3Icons.Regular.Article : MaterialDesign3Icons.Regular.Preview)"
-                                                 AriaLabel="@Loc.Get("MarkdownPreview")"
-                                                 AriaPressed="@_preview"
-                                                 Tooltip="@Loc.Get("MarkdownPreview")"
-                                                 Disabled="@(!IsMarkdownPath(path))"
-                                                 OnClick="TogglePreview" />
-                                <FlareIconButton Variant="ButtonVariant.Text"
-                                                 Icon="@MaterialDesign3Icons.Regular.FolderOpen"
-                                                 AriaLabel="@Loc.Get("OpenInExplorer")"
-                                                 Tooltip="@Loc.Get("OpenInExplorer")"
-                                                 Disabled="@_opening"
-                                                 OnClick="() => OpenArtifactAsync(path, ArtifactOpenTarget.Explorer)" />
-                                <FlareIconButton Variant="ButtonVariant.Text"
-                                                 Icon="@MaterialDesign3Icons.Regular.Code"
-                                                 AriaLabel="@Loc.Get("OpenInVisualStudio")"
-                                                 Tooltip="@Loc.Get("OpenInVisualStudio")"
-                                                 Disabled="@_opening"
-                                                 OnClick="() => OpenArtifactAsync(path, ArtifactOpenTarget.VisualStudioCode)" />
-                                <FlareIconButton Variant="ButtonVariant.Text"
-                                                 Icon="@FlareIcons.Refresh"
-                                                 AriaLabel="@Loc.Get("Refresh")"
-                                                 Loading="@_loading"
-                                                 OnClick="ReloadDocumentAsync" />
-                            </FlareStack>
+                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                    @Loc.Get("ArtifactsEmpty")
+                </FlareText>
+            }
+            else
+            {
+                <div class="aiko-artifacts__list">
+                    <FlareTreeView AriaLabel="@Loc.Get("ArtifactsTitle")">
+                        <ArtifactTree Nodes="Tree" SelectedPath="_selectedPath" Select="SelectDocumentAsync" />
+                    </FlareTreeView>
+                </div>
+            }
+        </aside>
+
+        <section class="aiko-artifacts__editor">
+            @if (_selectedPath is not { } selected)
+            {
+                <FlareAlert Severity="AlertSeverity.Info" Variant="AlertVariant.Text">@Loc.Get("ArtifactsEmpty")</FlareAlert>
+            }
+            else
+            {
+                <FlareStack Gap="FlareSpacing.Small">
+                    <FlareStack Row="true" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.XSmall" Wrap="true">
+                        <FlareStack Gap="FlareSpacing.None">
+                            <FlareText Element="span" Mono="true" Typo="TypographyScale.LabelMedium">@selected</FlareText>
+                            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">
+                                @ArtifactState(selected)
+                            </FlareText>
                         </FlareStack>
-                        @if (_preview && IsMarkdownPath(path))
+                        @* The document's own actions: read it as Markdown, open its folder, open it in the
+                           editor, read it again, or take it out of the card folder. The Markdown button is a
+                           toggle - aria-pressed and the swapping glyph say which surface is showing. *@
+                        <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.None">
+                            <FlareIconButton Variant="ButtonVariant.Text"
+                                             Icon="@(_preview ? MaterialDesign3Icons.Regular.Article : MaterialDesign3Icons.Regular.Preview)"
+                                             AriaLabel="@Loc.Get("MarkdownPreview")"
+                                             AriaPressed="@_preview"
+                                             Tooltip="@Loc.Get("MarkdownPreview")"
+                                             Disabled="@(!IsMarkdownPath(selected))"
+                                             OnClick="TogglePreview" />
+                            <FlareIconButton Variant="ButtonVariant.Text"
+                                             Icon="@MaterialDesign3Icons.Regular.FolderOpen"
+                                             AriaLabel="@Loc.Get("OpenInExplorer")"
+                                             Tooltip="@Loc.Get("OpenInExplorer")"
+                                             Disabled="@_opening"
+                                             OnClick="() => OpenArtifactAsync(selected, ArtifactOpenTarget.Explorer)" />
+                            <FlareIconButton Variant="ButtonVariant.Text"
+                                             Icon="@MaterialDesign3Icons.Regular.Code"
+                                             AriaLabel="@Loc.Get("OpenInVisualStudio")"
+                                             Tooltip="@Loc.Get("OpenInVisualStudio")"
+                                             Disabled="@_opening"
+                                             OnClick="() => OpenArtifactAsync(selected, ArtifactOpenTarget.VisualStudioCode)" />
+                            <FlareIconButton Variant="ButtonVariant.Text"
+                                             Icon="@FlareIcons.Refresh"
+                                             AriaLabel="@Loc.Get("Refresh")"
+                                             Loading="@_loading"
+                                             Disabled="@(!IsTextPath(selected) || _loading)"
+                                             OnClick="ReloadDocumentAsync" />
+                            <FlareIconButton Variant="ButtonVariant.Text"
+                                             Icon="@MaterialDesign3Icons.Regular.Download"
+                                             AriaLabel="@Loc.Get("Download")"
+                                             Tooltip="@Loc.Get("Download")"
+                                             Disabled="@(!HasSavedArtifact(selected))"
+                                             Href="@DownloadUrl(selected)" />
+                        </FlareStack>
+                    </FlareStack>
+
+                    @if (IsTextPath(selected))
+                    {
+                        @if (_preview && IsMarkdownPath(selected))
                         {
                             @* The rendered view of the same text: what the file reads as once written. *@
                             <FlareMarkdown Value="@_content" />
                         }
                         else
                         {
-                            <FlareCodeBlock Language="markdown"
+                            <FlareCodeBlock Language="@CodeLanguage(selected)"
                                             ReadOnly="false"
                                             Wrap="true"
                                             Rows="16"
@@ -97,11 +125,19 @@
                         <FlareButton FullWidth="true"
                                      Loading="@_saving"
                                      OnClick="SaveDocumentAsync">@Loc.Get("SaveDocument")</FlareButton>
-                    </FlareStack>
-                </FlareTab>
+                    }
+                    else if (HasSavedArtifact(selected))
+                    {
+                        <FlareAlert Severity="AlertSeverity.Info" Variant="AlertVariant.Text">@Loc.Get("BinaryFileHint")</FlareAlert>
+                    }
+                    else
+                    {
+                        <FlareAlert Severity="AlertSeverity.Info" Variant="AlertVariant.Text">@Loc.Get("FileNotCreatedYet")</FlareAlert>
+                    }
+                </FlareStack>
             }
-        </FlareTabs>
-    }
+        </section>
+    </div>
 
     @if (!string.IsNullOrWhiteSpace(_message))
     {
@@ -111,6 +147,9 @@
 </FlareStack>
 
 @code {
+    /// <summary>Largest file the import control and the daemon accept.</summary>
+    private const long MaxImportBytes = 25 * 1024 * 1024;
+
     [Parameter, EditorRequired] public Card Card { get; set; } = null!;
     [Parameter, EditorRequired] public ProjectBoardSnapshot Board { get; set; } = null!;
     [Parameter, EditorRequired] public IReadOnlyList<StageExecution> Executions { get; set; } = [];
@@ -123,9 +162,7 @@
 
     private string? _loadedCardKey;
     private IReadOnlyList<CardArtifactSummary> _savedArtifacts = [];
-    private readonly HashSet<string> _addedPaths = new(StringComparer.OrdinalIgnoreCase);
     private string? _selectedPath;
-    private string? _newPath;
     private string _content = string.Empty;
     private string? _version;
 
@@ -133,8 +170,8 @@
     private string _baseline = string.Empty;
 
     /// <summary>
-    /// Unsaved text of documents the person moved away from, by path. One editor surface serves every tab, so
-    /// switching tabs used to overwrite the text; each document now keeps its own draft until it is saved or
+    /// Unsaved text of documents the person moved away from, by path. One editor surface serves every file, so
+    /// switching files used to overwrite the text; each document now keeps its own draft until it is saved or
     /// the person discards it.
     /// </summary>
     private readonly Dictionary<string, (string Content, string? Version, string Baseline)> _drafts =
@@ -173,11 +210,12 @@
             context.PreventNavigation();
         }
     }
+
     private string? _message;
     private bool _hasError;
     private bool _loading;
     private bool _saving;
-    private int _activeIndex;
+    private bool _importing;
 
     /// <summary>Whether the active document is shown rendered as Markdown instead of in the editor.</summary>
     private bool _preview;
@@ -188,11 +226,11 @@
     private IReadOnlyList<string> AvailablePaths => _savedArtifacts.Select(item => item.Path)
         .Concat(RequiredArtifactPaths)
         .Concat(Executions.SelectMany(execution => execution.Artifacts))
-        .Concat(_addedPaths)
-        .Where(IsMarkdownPath)
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
         .ToArray();
+
+    private IReadOnlyList<ArtifactTree.Node> Tree => ArtifactTree.Build(AvailablePaths, FileLabel);
 
     private IReadOnlyList<string> RequiredArtifactPaths => Board.Workflows
         .FirstOrDefault(workflow => workflow.Id == Card.WorkflowId)?.Stages
@@ -216,7 +254,25 @@
             // The same card at a new revision - an agent wrote it. The list is read again, and the open document
             // too unless the person is editing it: their text is not replaced by the agent's behind their back.
             await LoadListAsync();
-            if (_selectedPath is not null && !IsDirty)
+            if (_selectedPath is not null && !AvailablePaths.Contains(_selectedPath, StringComparer.OrdinalIgnoreCase))
+            {
+                // The file the editor shows is gone - an agent removed or renamed it. Its unsaved text is kept
+                // as a draft and the editor moves to whatever is left, without that text following it.
+                StashSelected();
+                _selectedPath = AvailablePaths.FirstOrDefault();
+                _preview = IsMarkdownPath(_selectedPath);
+                _content = string.Empty;
+                _baseline = string.Empty;
+                _version = null;
+                if (_selectedPath is not null && IsTextPath(_selectedPath))
+                {
+                    await LoadDocumentAsync(_selectedPath);
+                }
+
+                return;
+            }
+
+            if (_selectedPath is not null && !IsDirty && IsTextPath(_selectedPath))
             {
                 await LoadDocumentAsync(_selectedPath);
             }
@@ -224,15 +280,16 @@
             return;
         }
 
-        _addedPaths.Clear();
         _drafts.Clear();
+        _content = string.Empty;
+        _baseline = string.Empty;
+        _version = null;
         await LoadListAsync();
         _selectedPath = AvailablePaths.FirstOrDefault();
         // A document opens the way it is meant to be read: a Markdown artifact shows rendered, and the raw
-        // text is one click away. This editor lists Markdown files only, so that is the default here.
+        // text is one click away.
         _preview = IsMarkdownPath(_selectedPath);
-        SyncActiveIndex();
-        if (_selectedPath is not null)
+        if (_selectedPath is not null && IsTextPath(_selectedPath))
         {
             await LoadDocumentAsync(_selectedPath);
         }
@@ -257,16 +314,6 @@
         }
     }
 
-    private async Task OnActiveIndexChangedAsync(int index)
-    {
-        _activeIndex = index;
-        var paths = AvailablePaths;
-        if (index >= 0 && index < paths.Count)
-        {
-            await SelectDocumentAsync(paths[index]);
-        }
-    }
-
     private async Task SelectDocumentAsync(string path)
     {
         if (_selectedPath == path)
@@ -276,8 +323,8 @@
 
         StashSelected();
         _selectedPath = path;
-        // A document opens the way it is meant to be read: a Markdown artifact shows rendered, and the raw
-        // text stays one click away.
+        // A Markdown artifact shows rendered; the raw text stays one click away. Other text opens in the editor
+        // and anything that is not text is not decoded at all.
         _preview = IsMarkdownPath(path);
         if (_drafts.Remove(path, out var draft))
         {
@@ -287,13 +334,22 @@
             return;
         }
 
-        await LoadDocumentAsync(path);
+        if (IsTextPath(path))
+        {
+            await LoadDocumentAsync(path);
+            return;
+        }
+
+        _content = string.Empty;
+        _version = null;
+        _message = null;
+        _hasError = false;
     }
 
     /// <summary>Reads the open document again - after asking, when that would throw an edit away.</summary>
     private async Task ReloadDocumentAsync()
     {
-        if (_selectedPath is null)
+        if (_selectedPath is null || !IsTextPath(_selectedPath))
         {
             return;
         }
@@ -318,7 +374,9 @@
                 $"api/v1/projects/{Uri.EscapeDataString(Card.Reference.ProjectId)}/cards/{Uri.EscapeDataString(Card.Reference.CardId)}/artifact?path={Uri.EscapeDataString(path)}");
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
-                _content = $"# {Path.GetFileNameWithoutExtension(path)}{Environment.NewLine}{Environment.NewLine}";
+                _content = IsMarkdownPath(path)
+                    ? $"# {Path.GetFileNameWithoutExtension(path)}{Environment.NewLine}{Environment.NewLine}"
+                    : string.Empty;
                 _baseline = _content;
                 _version = null;
                 _message = Loc.Get("FileNotCreatedYet");
@@ -342,31 +400,9 @@
         }
     }
 
-    private void AddDocument()
-    {
-        var path = (_newPath ?? string.Empty).Replace('\\', '/').Trim('/').Trim();
-        if (!IsMarkdownPath(path) || path.Split('/').Any(segment => segment is "." or ".."))
-        {
-            ShowError(Loc.Get("InvalidPath"));
-            return;
-        }
-
-        StashSelected();
-        _addedPaths.Add(path);
-        _newPath = null;
-        _selectedPath = path;
-        _preview = IsMarkdownPath(path);
-        SyncActiveIndex();
-        _content = $"# {Path.GetFileNameWithoutExtension(path)}{Environment.NewLine}{Environment.NewLine}";
-        _baseline = _content;
-        _version = null;
-        _message = Loc.Get("NewDocPrepared");
-        _hasError = false;
-    }
-
     private async Task SaveDocumentAsync()
     {
-        if (_selectedPath is null)
+        if (_selectedPath is null || !IsTextPath(_selectedPath))
         {
             return;
         }
@@ -412,21 +448,141 @@
         }
     }
 
-    /// <summary>Aligns the tab bar with the document the code selected programmatically.</summary>
-    private void SyncActiveIndex()
+    /// <summary>
+    /// Reads the picked file once and imports it under its own name. An existing name is not replaced until
+    /// the daemon's conflict answer has been shown to the person; the retry carries that file's version.
+    /// </summary>
+    private async Task ImportFilesAsync(IReadOnlyList<Microsoft.AspNetCore.Components.Forms.IBrowserFile> files)
     {
-        var index = -1;
-        var paths = AvailablePaths;
-        for (var i = 0; i < paths.Count; i++)
+        if (files.Count == 0)
         {
-            if (StringComparer.OrdinalIgnoreCase.Equals(paths[i], _selectedPath))
-            {
-                index = i;
-                break;
-            }
+            return;
         }
 
-        _activeIndex = index < 0 ? 0 : index;
+        var file = files[0];
+        _importing = true;
+        _message = null;
+        _hasError = false;
+        try
+        {
+            if (file.Size > MaxImportBytes)
+            {
+                ShowError(Loc.Format("ImportTooLarge", MaxImportBytes / (1024 * 1024)));
+                return;
+            }
+
+            byte[] bytes;
+            await using (var stream = file.OpenReadStream(MaxImportBytes))
+            {
+                using var buffer = new MemoryStream();
+                await stream.CopyToAsync(buffer);
+                bytes = buffer.ToArray();
+            }
+
+            var path = file.Name.Replace('\\', '/').Trim('/');
+            using var response = await PostImportAsync(path, bytes, expectedVersion: null);
+            if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                if (!await BrowserPrompt.ConfirmAsync(Js, Loc.Format("OverwriteImportConfirm", path)))
+                {
+                    _message = Loc.Get("ImportCancelled");
+                    return;
+                }
+
+                using var retry = await PostImportAsync(path, bytes, await ReadActualVersionAsync(response));
+                if (!await ShowImportFailureAsync(retry))
+                {
+                    return;
+                }
+
+                await ApplyImportedFileAsync(retry, path);
+                return;
+            }
+
+            if (await ShowImportFailureAsync(response))
+            {
+                await ApplyImportedFileAsync(response, path);
+            }
+        }
+        catch (Exception exception)
+        {
+            ShowError(Loc.Format("ImportFailed", exception.Message));
+        }
+        finally
+        {
+            _importing = false;
+        }
+    }
+
+    private async Task<HttpResponseMessage> PostImportAsync(string path, byte[] bytes, string? expectedVersion)
+    {
+        var url = $"api/v1/projects/{Uri.EscapeDataString(Card.Reference.ProjectId)}/cards/{Uri.EscapeDataString(Card.Reference.CardId)}/artifact/import?path={Uri.EscapeDataString(path)}";
+        if (!string.IsNullOrWhiteSpace(expectedVersion))
+        {
+            url += $"&expectedVersion={Uri.EscapeDataString(expectedVersion)}";
+        }
+
+        using var content = new ByteArrayContent(bytes);
+        return await Http.PostAsync(url, content);
+    }
+
+    /// <summary>Reports a failed import and says whether the caller may carry on with success handling.</summary>
+    private async Task<bool> ShowImportFailureAsync(HttpResponseMessage response)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return true;
+        }
+
+        var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(PwaJson.Options);
+        ShowError(error?.Message ?? Loc.Format("ServerRejected", (int)response.StatusCode));
+        return false;
+    }
+
+    private static async Task<string?> ReadActualVersionAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return document.RootElement.TryGetProperty("actualVersion", out var value) &&
+                   value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private async Task ApplyImportedFileAsync(HttpResponseMessage response, string fallbackPath)
+    {
+        var summary = await response.Content.ReadFromJsonAsync<CardArtifactSummary>(PwaJson.Options);
+        await LoadListAsync();
+        StashSelected();
+        _selectedPath = summary?.Path ?? fallbackPath;
+        _preview = IsMarkdownPath(_selectedPath);
+        if (IsTextPath(_selectedPath))
+        {
+            await LoadDocumentAsync(_selectedPath);
+            _message = Loc.Format("ImportDone", _selectedPath);
+        }
+        else
+        {
+            _content = string.Empty;
+            _baseline = string.Empty;
+            _version = null;
+            _message = Loc.Format("ImportDone", _selectedPath);
+        }
+    }
+
+    private string FileLabel(string path)
+    {
+        var name = Path.GetFileName(path);
+        var state = ArtifactState(path);
+        return StringComparer.OrdinalIgnoreCase.Equals(state, Loc.Get("ArtifactSaved"))
+            ? name
+            : $"{name} · {state}";
     }
 
     private string ArtifactState(string path)
@@ -436,8 +592,7 @@
             return Loc.Get("ArtifactModified");
         }
 
-        if (_savedArtifacts.Any(item =>
-                StringComparer.OrdinalIgnoreCase.Equals(item.Path, path)))
+        if (HasSavedArtifact(path))
         {
             return Loc.Get("ArtifactSaved");
         }
@@ -447,34 +602,63 @@
             : Loc.Get("ArtifactNew");
     }
 
-    /// <summary>
-    /// The tab badge's colour. A tab badge defaults to the error role - it is a notification count in
-    /// Flare's model - so each state names its own tone: a required-but-missing document is the
-    /// warning, a saved one is fine, a new one is merely informational.
-    /// </summary>
-    private FlareColor ArtifactStateColor(string path)
-    {
-        if (IsModified(path))
-        {
-            return FlareColor.Warning;
-        }
-
-        if (_savedArtifacts.Any(item =>
-                StringComparer.OrdinalIgnoreCase.Equals(item.Path, path)))
-        {
-            return FlareColor.Success;
-        }
-
-        return RequiredArtifactPaths.Contains(path, StringComparer.OrdinalIgnoreCase)
-            ? FlareColor.Warning
-            : FlareColor.Info;
-    }
+    private bool HasSavedArtifact(string path) =>
+        _savedArtifacts.Any(item => StringComparer.OrdinalIgnoreCase.Equals(item.Path, path));
 
     private static bool IsMarkdownPath(string? path) =>
         !string.IsNullOrWhiteSpace(path) && path.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Whether the editor decodes the file as text. A file with no extension is treated as text; anything
+    /// with an unknown extension is left alone and only opened or downloaded.
+    /// </summary>
+    private static bool IsTextPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        var extension = Path.GetExtension(path);
+        return extension.Length == 0 || TextExtensions.Contains(extension);
+    }
+
+    private static readonly HashSet<string> TextExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".md", ".markdown", ".txt", ".json", ".jsonc", ".yaml", ".yml", ".xml", ".csv", ".tsv", ".log",
+        ".cs", ".razor", ".js", ".ts", ".css", ".scss", ".html", ".htm", ".sh", ".ps1", ".bat", ".cmd",
+        ".sql", ".props", ".targets", ".slnx", ".sln", ".csproj", ".fsproj", ".vbproj", ".mdx", ".ini",
+        ".toml", ".config", ".editorconfig", ".gitignore", ".gitattributes", ".dockerfile", ".env"
+    };
+
+    /// <summary>The code surface's language hint from the file's extension.</summary>
+    private static string CodeLanguage(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".md" or ".markdown" => "markdown",
+            ".json" or ".jsonc" => "json",
+            ".xml" or ".csproj" or ".fsproj" or ".vbproj" or ".props" or ".targets" => "xml",
+            ".cs" or ".razor" => "csharp",
+            ".css" or ".scss" => "css",
+            ".js" => "javascript",
+            ".ts" => "typescript",
+            ".html" or ".htm" => "html",
+            ".sql" => "sql",
+            ".ps1" => "powershell",
+            ".sh" => "bash",
+            ".yaml" or ".yml" => "yaml",
+            _ => "text"
+        };
+
     /// <summary>Flips the active document between the editor and the rendered Markdown.</summary>
     private void TogglePreview() => _preview = !_preview;
+
+    /// <summary>
+    /// The artifact's own URL on the daemon, absolute so the link works from any card page address.
+    /// </summary>
+    private string DownloadUrl(string path) => Navigation.ToAbsoluteUri(
+        $"api/v1/projects/{Uri.EscapeDataString(Card.Reference.ProjectId)}/cards/{Uri.EscapeDataString(Card.Reference.CardId)}/artifact/download?path={Uri.EscapeDataString(path)}")
+        .AbsoluteUri;
 
     /// <summary>
     /// Asks the daemon to open the active artifact on its own machine: the file manager at the file's

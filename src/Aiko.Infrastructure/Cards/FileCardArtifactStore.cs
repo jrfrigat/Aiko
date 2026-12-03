@@ -7,7 +7,7 @@ using Aiko.Infrastructure.Threading;
 namespace Aiko.Infrastructure.Cards;
 
 /// <summary>
-/// File-based store of card Markdown artifacts: paths strictly inside the card
+/// File-based store of card artifacts: paths strictly inside the card
 /// directory, symlink-traversal protection and SHA-256 versioning for conflicts.
 /// </summary>
 public sealed class FileCardArtifactStore(
@@ -18,6 +18,11 @@ public sealed class FileCardArtifactStore(
     /// Maximum artifact content length in characters.
     /// </summary>
     private const int MaxContentLength = 2_000_000;
+
+    /// <summary>
+    /// Maximum imported file size in bytes.
+    /// </summary>
+    private const long MaxImportLength = 25 * 1024 * 1024;
 
     /// <summary>
     /// Reference-counted per-artifact locks; idle keys are dropped automatically.
@@ -41,15 +46,14 @@ public sealed class FileCardArtifactStore(
             IgnoreInaccessible = true,
             AttributesToSkip = FileAttributes.ReparsePoint
         };
-        return Directory.EnumerateFiles(cardDirectory, "*.md", options)
+        return Directory.EnumerateFiles(cardDirectory, "*", options)
             .Select(path =>
             {
+                var relative = Path.GetRelativePath(cardDirectory, path).Replace('\\', '/');
                 var info = new FileInfo(path);
-                return new CardArtifactSummary(
-                    Path.GetRelativePath(cardDirectory, path).Replace('\\', '/'),
-                    info.Length,
-                    info.LastWriteTimeUtc);
+                return new CardArtifactSummary(relative, info.Length, info.LastWriteTimeUtc);
             })
+            .Where(artifact => !CardArtifactPaths.IsInternalArtifact(artifact.Path))
             .OrderBy(document => document.Path, StringComparer.Ordinal)
             .ToArray();
     }
@@ -78,6 +82,29 @@ public sealed class FileCardArtifactStore(
     }
 
     /// <inheritdoc />
+    public async ValueTask<CardArtifactDownload?> ReadBytesAsync(
+        CardReference card,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        var cardDirectory = await CardArtifactPaths.FindCardDirectoryAsync(projects, cards, card, cancellationToken);
+        var artifactPath = CardArtifactPaths.ResolveArtifactPath(cardDirectory, path);
+        CardArtifactPaths.EnsureNoReparsePoints(cardDirectory, artifactPath);
+        if (!File.Exists(artifactPath))
+        {
+            return null;
+        }
+
+        var content = await File.ReadAllBytesAsync(artifactPath, cancellationToken);
+        var info = new FileInfo(artifactPath);
+        return new CardArtifactDownload(
+            CardArtifactPaths.NormalizeRelativePath(path),
+            content,
+            ComputeVersion(content),
+            info.LastWriteTimeUtc);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<CardArtifactDocument> SaveAsync(
         CardReference card,
         string path,
@@ -89,7 +116,7 @@ public sealed class FileCardArtifactStore(
         if (content.Length > MaxContentLength)
         {
             throw new ArgumentException(
-                $"Markdown artifact exceeds the {MaxContentLength} character limit.",
+                $"Artifact exceeds the {MaxContentLength} character limit.",
                 nameof(content));
         }
 
@@ -121,6 +148,48 @@ public sealed class FileCardArtifactStore(
         }
     }
 
+    /// <inheritdoc />
+    public async ValueTask<CardArtifactSummary> ImportAsync(
+        CardReference card,
+        string path,
+        ReadOnlyMemory<byte> content,
+        string? expectedVersion,
+        CancellationToken cancellationToken)
+    {
+        if (content.Length > MaxImportLength)
+        {
+            throw new ArgumentException(
+                $"Imported file exceeds the {MaxImportLength} byte limit.",
+                nameof(content));
+        }
+
+        var cardDirectory = await CardArtifactPaths.FindCardDirectoryAsync(projects, cards, card, cancellationToken);
+        var artifactPath = CardArtifactPaths.ResolveArtifactPath(cardDirectory, path);
+        var lockKey = $"{card.ProjectId}/{card.CardId}/{CardArtifactPaths.NormalizeRelativePath(path)}";
+
+        using (await locks.LockAsync(lockKey, cancellationToken))
+        {
+            CardArtifactPaths.EnsureNoReparsePoints(cardDirectory, artifactPath);
+            var existingContent = File.Exists(artifactPath)
+                ? await File.ReadAllBytesAsync(artifactPath, cancellationToken)
+                : null;
+            var actualVersion = existingContent is null ? null : ComputeVersion(existingContent);
+            if (!StringComparer.Ordinal.Equals(expectedVersion, actualVersion))
+            {
+                throw new ArtifactConflictException(path, expectedVersion, actualVersion);
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(artifactPath)!);
+            CardArtifactPaths.EnsureNoReparsePoints(cardDirectory, artifactPath);
+            await WriteBytesAtomicallyAsync(artifactPath, content, cancellationToken);
+            var info = new FileInfo(artifactPath);
+            return new CardArtifactSummary(
+                CardArtifactPaths.NormalizeRelativePath(path),
+                info.Length,
+                info.LastWriteTimeUtc);
+        }
+    }
+
     private static async ValueTask WriteAtomicallyAsync(
         string path,
         string content,
@@ -145,6 +214,29 @@ public sealed class FileCardArtifactStore(
         }
     }
 
+    private static async ValueTask WriteBytesAtomicallyAsync(
+        string path,
+        ReadOnlyMemory<byte> content,
+        CancellationToken cancellationToken)
+    {
+        var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllBytesAsync(temporaryPath, content.ToArray(), cancellationToken);
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
+    }
+
     private static string ComputeVersion(string content) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content))).ToLowerInvariant();
+        ComputeVersion(Encoding.UTF8.GetBytes(content));
+
+    private static string ComputeVersion(ReadOnlySpan<byte> content) =>
+        Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
 }

@@ -46,7 +46,7 @@ pipeline, and without it a new card would have nowhere to go.
 
 ## Cards
 
-Every card is a folder in `.aiko` with a `card.json` and Markdown artifacts. A card carries:
+Every card is a folder in `.aiko` with a `card.json` and artifacts. A card carries:
 
 - `kind` - the card type id (`Story`, `Task`, or any type the project declares). The type is defined by the
   project's workflow, so a project can add its own type without a code change;
@@ -97,6 +97,12 @@ estimate* action below the criteria), the related cards (parents, children and p
 its own page), the progress of the stage's acceptance criteria, the stage's skills and the card's parameters
 (title, priority, size and every scoring criterion of the project). What the stage asks the agent to do belongs
 to the workflow, not to the card, so it is edited on the **Workflow** page rather than here.
+
+The **Artifacts** tab shows the card's files as a tree: folders come from the paths, and the selected file opens
+beside the tree. **+** above the tree imports any file into the card folder; a name that is already there is
+replaced only after you confirm it. Text files open in the editor, Markdown also renders, and a file the editor
+does not decode is opened in its own program or downloaded. Aiko's own `card.json`, `discussion.json` and memory
+proposal queue are not artifacts and never appear in the tree.
 
 A card can wait for another one: a `blocks` relation (the blocking card is the source) keeps the blocked card
 from being started. `aiko_start_stage` refuses it and names the blocking card and its stage, and the agent

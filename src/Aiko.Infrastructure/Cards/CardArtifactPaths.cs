@@ -5,7 +5,7 @@ using Aiko.Infrastructure.Storage;
 namespace Aiko.Infrastructure.Cards;
 
 /// <summary>
-/// Where a card's Markdown artifacts live, and how a relative path becomes a file path inside that folder.
+/// Where a card's artifacts live, and how a relative path becomes a file path inside that folder.
 /// </summary>
 /// <remarks>
 /// One place owns the confinement rules, so the store that reads and writes the documents and the opener
@@ -13,6 +13,16 @@ namespace Aiko.Infrastructure.Cards;
 /// </remarks>
 internal static class CardArtifactPaths
 {
+    /// <summary>
+    /// Files Aiko keeps beside a card that are not the card's own artifacts.
+    /// </summary>
+    private static readonly string[] InternalRootFiles = ["card.json", "discussion.json"];
+
+    /// <summary>
+    /// Directory Aiko owns for proposed memory documents, under the card directory.
+    /// </summary>
+    private const string InternalDirectory = "memory-candidates";
+
     /// <summary>
     /// The card's own directory, found beside the card where it actually is and confined to the project's
     /// data root.
@@ -55,7 +65,7 @@ internal static class CardArtifactPaths
     }
 
     /// <summary>
-    /// A relative Markdown path with no traversal: the only shape an artifact path may take.
+    /// A relative path with no traversal: the only shape an artifact path may take, whatever the file type.
     /// </summary>
     public static string NormalizeRelativePath(string path)
     {
@@ -64,15 +74,37 @@ internal static class CardArtifactPaths
         var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (Path.IsPathRooted(path) ||
             segments.Length == 0 ||
-            segments.Any(segment => segment is "." or "..") ||
-            !StringComparer.OrdinalIgnoreCase.Equals(Path.GetExtension(normalized), ".md"))
+            segments.Any(segment => segment is "." or ".."))
         {
             throw new ArgumentException(
-                "Artifact path must be a relative Markdown path inside the card directory.",
+                "Artifact path must be a relative path inside the card directory.",
                 nameof(path));
         }
 
-        return string.Join('/', segments);
+        var relative = string.Join('/', segments);
+        if (IsInternalArtifact(relative))
+        {
+            throw new ArgumentException(
+                "Aiko's own card files are not artifacts.",
+                nameof(path));
+        }
+
+        return relative;
+    }
+
+    /// <summary>
+    /// Whether a relative path names one of the files Aiko keeps for itself beside a card.
+    /// </summary>
+    public static bool IsInternalArtifact(string path)
+    {
+        var normalized = path.Replace('\\', '/').Trim('/');
+        if (InternalRootFiles.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var firstSegment = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return StringComparer.OrdinalIgnoreCase.Equals(firstSegment, InternalDirectory);
     }
 
     /// <summary>

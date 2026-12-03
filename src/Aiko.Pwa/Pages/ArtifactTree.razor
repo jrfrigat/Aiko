@@ -1,0 +1,103 @@
+@* The card's artifact paths as a tree: folders come from the path segments and files are the leaves.
+   Recursive because a folder's children are the same tree one level down. *@
+@foreach (var node in Nodes)
+{
+    if (node.Path is null)
+    {
+        <FlareTreeItem Label="@node.Label" Icon="@MaterialDesign3Icons.Regular.Folder" Expanded="true">
+            <ChildContent>
+                <ArtifactTree Nodes="node.Children" SelectedPath="SelectedPath" Select="Select" />
+            </ChildContent>
+        </FlareTreeItem>
+    }
+    else
+    {
+        var path = node.Path;
+        <FlareTreeItem Label="@node.Label"
+                       Icon="@MaterialDesign3Icons.Regular.Description"
+                       Selected="@(StringComparer.OrdinalIgnoreCase.Equals(path, SelectedPath))"
+                       OnClick="() => Select.InvokeAsync(path)" />
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Node> Nodes { get; set; } = [];
+
+    /// <summary>The path the editor shows, or null when nothing is selected.</summary>
+    [Parameter] public string? SelectedPath { get; set; }
+
+    /// <summary>Raised with the relative path of the file a person picked.</summary>
+    [Parameter] public EventCallback<string> Select { get; set; }
+
+    /// <summary>One folder or file in the tree; a null <see cref="Path"/> marks a folder.</summary>
+    public sealed class Node(string name, string? path, string label, IReadOnlyList<Node> children)
+    {
+        /// <summary>The segment shown as the node's own name.</summary>
+        public string Name { get; } = name;
+
+        /// <summary>The relative file path, or null for a folder.</summary>
+        public string? Path { get; } = path;
+
+        /// <summary>The label the tree prints: the folder name, or the file's name and state.</summary>
+        public string Label { get; } = label;
+
+        /// <summary>The files and folders below this node.</summary>
+        public IReadOnlyList<Node> Children { get; } = children;
+    }
+
+    /// <summary>
+    /// Builds the tree from relative paths that use '/' as the separator; folders sort before files.
+    /// </summary>
+    public static IReadOnlyList<Node> Build(
+        IEnumerable<string> paths,
+        Func<string, string> labelFor)
+    {
+        var root = new Branch();
+        foreach (var path in paths)
+        {
+            var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var branch = root;
+            for (var index = 0; index < segments.Length; index++)
+            {
+                if (index == segments.Length - 1)
+                {
+                    branch.Files[path] = segments[index];
+                    continue;
+                }
+
+                if (!branch.Folders.TryGetValue(segments[index], out var child))
+                {
+                    child = new Branch();
+                    branch.Folders[segments[index]] = child;
+                }
+
+                branch = child;
+            }
+        }
+
+        return Render(root, labelFor);
+    }
+
+    private static IReadOnlyList<Node> Render(Branch branch, Func<string, string> labelFor)
+    {
+        var nodes = new List<Node>();
+        foreach (var (name, child) in branch.Folders.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            nodes.Add(new Node(name, null, name, Render(child, labelFor)));
+        }
+
+        foreach (var (path, name) in branch.Files.OrderBy(pair => pair.Value, StringComparer.OrdinalIgnoreCase))
+        {
+            nodes.Add(new Node(name, path, labelFor(path), []));
+        }
+
+        return nodes;
+    }
+
+    private sealed class Branch
+    {
+        public Dictionary<string, Branch> Folders { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public Dictionary<string, string> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
+    }
+}

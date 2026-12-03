@@ -1220,6 +1220,107 @@ public class InfrastructureSpecs
     }
 
     [Fact]
+    public async Task Card_artifacts_list_every_file_and_hide_aikos_own()
+    {
+        await WithInitializedProjectAsync(async context =>
+        {
+            var card = CreateCard(context.Project.Id, "TASK-ARTIFACT-LIST", 1);
+            await context.Cards.SaveAsync(card, 0, CancellationToken.None);
+            var artifacts = new FileCardArtifactStore(context.Catalog, context.Cards);
+            await artifacts.SaveAsync(
+                card.Reference,
+                "notes/analysis.md",
+                "# Анализ\n",
+                null,
+                CancellationToken.None);
+            await artifacts.ImportAsync(
+                card.Reference,
+                "assets/logo.png",
+                new byte[] { 1, 2, 3 },
+                null,
+                CancellationToken.None);
+
+            // Aiko keeps card.json, discussion.json and the memory proposal queue beside the artifacts; none of
+            // them is the card's own work, so none of them belongs in the listing.
+            var cardDirectory = FileCardStore.FindCardDirectory(
+                context.ProjectRoot,
+                "TASK-ARTIFACT-LIST")!;
+            await File.WriteAllTextAsync(Path.Combine(cardDirectory, "discussion.json"), "{}");
+            Directory.CreateDirectory(Path.Combine(cardDirectory, "memory-candidates"));
+            await File.WriteAllTextAsync(
+                Path.Combine(cardDirectory, "memory-candidates", "mc_test.json"),
+                "{}");
+
+            var listed = await artifacts.ListAsync(card.Reference, CancellationToken.None);
+            Assert.Equal(
+                ["assets/logo.png", "notes/analysis.md"],
+                listed.Select(item => item.Path).ToArray());
+        });
+    }
+
+    [Fact]
+    public async Task Card_artifact_import_writes_bytes_and_refuses_silent_replacement()
+    {
+        await WithInitializedProjectAsync(async context =>
+        {
+            var card = CreateCard(context.Project.Id, "TASK-ARTIFACT-IMPORT", 1);
+            await context.Cards.SaveAsync(card, 0, CancellationToken.None);
+            var artifacts = new FileCardArtifactStore(context.Catalog, context.Cards);
+
+            var imported = await artifacts.ImportAsync(
+                card.Reference,
+                "assets/logo.png",
+                new byte[] { 1, 2, 3 },
+                null,
+                CancellationToken.None);
+            var read = await artifacts.ReadBytesAsync(card.Reference, imported.Path, CancellationToken.None);
+            Assert.NotNull(read);
+            Assert.Equal(new byte[] { 1, 2, 3 }, read.Content);
+
+            var conflict = await Assert.ThrowsAsync<ArtifactConflictException>(async () =>
+                await artifacts.ImportAsync(
+                    card.Reference,
+                    "assets/logo.png",
+                    new byte[] { 4, 5 },
+                    null,
+                    CancellationToken.None));
+            Assert.Equal(read.Version, conflict.ActualVersion);
+
+            // The replacement goes through only when the caller names the version it saw.
+            await artifacts.ImportAsync(
+                card.Reference,
+                "assets/logo.png",
+                new byte[] { 4, 5 },
+                read.Version,
+                CancellationToken.None);
+            var replaced = await artifacts.ReadBytesAsync(card.Reference, imported.Path, CancellationToken.None);
+            Assert.Equal(new byte[] { 4, 5 }, replaced!.Content);
+
+            foreach (var refused in new[] { "card.json", "discussion.json", "memory-candidates/mc_x.json" })
+            {
+                await Assert.ThrowsAsync<ArgumentException>(async () =>
+                    await artifacts.ImportAsync(
+                        card.Reference,
+                        refused,
+                        new byte[] { 1 },
+                        null,
+                        CancellationToken.None));
+            }
+
+            await Assert.ThrowsAsync<ArgumentException>(async () =>
+                await artifacts.ImportAsync(
+                    card.Reference,
+                    "../outside.png",
+                    new byte[] { 1 },
+                    null,
+                    CancellationToken.None));
+            Assert.False(
+                File.Exists(Path.Combine(context.ProjectRoot, "outside.png")),
+                "import escaped the card directory");
+        });
+    }
+
+    [Fact]
     public async Task Card_files_and_projection_stay_consistent()
     {
         await WithInitializedProjectAsync(async context =>

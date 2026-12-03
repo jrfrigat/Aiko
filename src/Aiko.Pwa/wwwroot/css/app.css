@@ -969,6 +969,43 @@ html.flare-mode-dark .splash-mark i {
     }
 }
 
+/* The card's files: the tree on the left and the selected file beside it. On a narrow screen the tree
+   stacks above the editor, and the tree keeps its own scroll so a long folder list never pushes the
+   file out of reach. */
+.aiko-artifacts {
+    display: grid;
+    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+}
+
+.aiko-artifacts__tree {
+    min-width: 0;
+    padding: 0.75rem;
+    border-radius: var(--flare-shape-large);
+    background: var(--flare-color-surface-container-low);
+}
+
+.aiko-artifacts__list {
+    margin-top: 0.5rem;
+    max-height: 36rem;
+    overflow: auto;
+}
+
+.aiko-artifacts__editor {
+    min-width: 0;
+}
+
+@media (max-width: 63.9375rem) {
+    .aiko-artifacts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .aiko-artifacts__list {
+        max-height: none;
+    }
+}
+
 /* The diff block's placeholder: the design's viewer is a tabbed panel, and Aiko has nothing to put in it
    until the git integration lands. Drawing where it will sit beats leaving the screen looking finished. */
 .aiko-placeholder {

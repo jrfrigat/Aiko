@@ -555,17 +555,32 @@
   <data name="DocumentsTitle" xml:space="preserve">
     <value>Документы</value>
   </data>
-  <data name="NewMarkdown" xml:space="preserve">
-    <value>Новый Markdown-файл</value>
+  <data name="ImportFile" xml:space="preserve">
+    <value>Импортировать файл</value>
   </data>
-  <data name="AddDocHint" xml:space="preserve">
-    <value>Добавьте Markdown-файл для запроса, анализа или результата работы.</value>
+  <data name="ImportDone" xml:space="preserve">
+    <value>Файл {0} импортирован.</value>
   </data>
-  <data name="NewFile" xml:space="preserve">
-    <value>Новый файл</value>
+  <data name="ImportCancelled" xml:space="preserve">
+    <value>Файл не заменён.</value>
   </data>
-  <data name="SavedFile" xml:space="preserve">
-    <value>Сохранённый файл</value>
+  <data name="ImportTooLarge" xml:space="preserve">
+    <value>Файл больше {0} МБ.</value>
+  </data>
+  <data name="ImportFailed" xml:space="preserve">
+    <value>Не удалось импортировать файл: {0}</value>
+  </data>
+  <data name="OverwriteImportConfirm" xml:space="preserve">
+    <value>Файл {0} уже существует. Заменить его?</value>
+  </data>
+  <data name="BinaryFileHint" xml:space="preserve">
+    <value>Это не текстовый файл. Откройте его своей программой или скачайте.</value>
+  </data>
+  <data name="Download" xml:space="preserve">
+    <value>Скачать</value>
+  </data>
+  <data name="ArtifactsEmpty" xml:space="preserve">
+    <value>Файлов пока нет. Добавьте кнопкой +.</value>
   </data>
   <data name="SaveDocument" xml:space="preserve">
     <value>Сохранить документ</value>
@@ -578,12 +593,6 @@
   </data>
   <data name="OpenFailed" xml:space="preserve">
     <value>Не удалось открыть документ: {0}</value>
-  </data>
-  <data name="InvalidPath" xml:space="preserve">
-    <value>Введите относительный путь к файлу с расширением .md.</value>
-  </data>
-  <data name="NewDocPrepared" xml:space="preserve">
-    <value>Новый документ подготовлен. Заполните его и сохраните.</value>
   </data>
   <data name="FileNotCreatedYet" xml:space="preserve">
     <value>Файл ещё не создан. Сохранение добавит его в папку карточки.</value>
@@ -1273,7 +1282,7 @@
     <value>Артефакты</value>
   </data>
   <data name="ArtifactsHint" xml:space="preserve">
-    <value>Файлы этой карточки, редактируемые как Markdown</value>
+    <value>Файлы этой карточки, открываемые из дерева</value>
   </data>
   <data name="RunsTitle" xml:space="preserve">
     <value>Запуски</value>

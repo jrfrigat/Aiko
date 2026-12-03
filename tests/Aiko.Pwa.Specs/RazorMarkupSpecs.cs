@@ -1366,37 +1366,68 @@ public sealed class RazorMarkupSpecs
     }
 
     [Fact]
-    public void The_artifact_tab_has_markdown_explorer_and_editor_buttons_beside_refresh()
+    public void The_artifact_tab_shows_a_tree_with_an_import_button_and_the_selected_file_actions()
     {
         var root = FindRepositoryRoot();
         var editor = File.ReadAllText(
             Path.Combine(root, "src", "Aiko.Pwa", "Pages", "ArtifactEditor.razor"));
+        var tree = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "ArtifactTree.razor"));
+
+        // The files are a tree on the left, built by a recursive Flare tree rather than a tab bar.
+        Assert.Contains("<FlareTreeView AriaLabel=\"@Loc.Get(\"ArtifactsTitle\")\">", editor, StringComparison.Ordinal);
+        Assert.Contains("<ArtifactTree Nodes=\"Tree\"", editor, StringComparison.Ordinal);
+        Assert.Contains("<FlareTreeItem", tree, StringComparison.Ordinal);
+        Assert.Contains("<ArtifactTree Nodes=\"node.Children\"", tree, StringComparison.Ordinal);
+        Assert.DoesNotContain("<FlareTabs", editor, StringComparison.Ordinal);
+        Assert.True(
+            editor.IndexOf("aiko-artifacts__tree", StringComparison.Ordinal) <
+            editor.IndexOf("aiko-artifacts__editor", StringComparison.Ordinal),
+            "The tree column is written before the editor column.");
+
+        // "+" imports any file: the Flare upload button is the picker, and its callback posts the bytes.
+        Assert.Contains("<FlareFileUploadButton", editor, StringComparison.Ordinal);
+        Assert.Contains("OnFilesChanged=\"ImportFilesAsync\"", editor, StringComparison.Ordinal);
+        Assert.Contains("MaterialDesign3Icons.Regular.Add", editor, StringComparison.Ordinal);
+        Assert.Contains("/artifact/import", editor, StringComparison.Ordinal);
+        Assert.Contains("OverwriteImportConfirm", editor, StringComparison.Ordinal);
+
+        // The old Markdown-only creation field is gone, together with the tabs it lived beside.
+        Assert.DoesNotContain("NewMarkdown", editor, StringComparison.Ordinal);
+        Assert.DoesNotContain("AddDocument", editor, StringComparison.Ordinal);
+        Assert.DoesNotContain("_newPath", editor, StringComparison.Ordinal);
 
         // The rendered Markdown is a toggle, and the button says which surface is showing.
         Assert.Contains("<FlareMarkdown Value=\"@_content\"", editor, StringComparison.Ordinal);
         Assert.Contains("AriaPressed=\"@_preview\"", editor, StringComparison.Ordinal);
         Assert.Contains("_preview = !_preview", editor, StringComparison.Ordinal);
-        // It is offered for a Markdown document - which every artifact in the list already is - and a Markdown
-        // document opens rendered, with the raw text a click away.
-        Assert.Contains("Disabled=\"@(!IsMarkdownPath(path))\"", editor, StringComparison.Ordinal);
+        Assert.Contains("Disabled=\"@(!IsMarkdownPath(selected))\"", editor, StringComparison.Ordinal);
         Assert.Contains("_preview = IsMarkdownPath(path)", editor, StringComparison.Ordinal);
         Assert.Contains("_preview = IsMarkdownPath(_selectedPath)", editor, StringComparison.Ordinal);
 
-        // The two opens ask the daemon, because the browser cannot start a local program.
+        // The two opens ask the daemon, because the browser cannot start a local program; the download is a
+        // plain link to the daemon's own URL.
         Assert.Contains("MaterialDesign3Icons.Regular.FolderOpen", editor, StringComparison.Ordinal);
         Assert.Contains("MaterialDesign3Icons.Regular.Code", editor, StringComparison.Ordinal);
         Assert.Contains(
-            "OpenArtifactAsync(path, ArtifactOpenTarget.Explorer)",
+            "OpenArtifactAsync(selected, ArtifactOpenTarget.Explorer)",
             editor,
             StringComparison.Ordinal);
         Assert.Contains(
-            "OpenArtifactAsync(path, ArtifactOpenTarget.VisualStudioCode)",
+            "OpenArtifactAsync(selected, ArtifactOpenTarget.VisualStudioCode)",
             editor,
             StringComparison.Ordinal);
         Assert.Contains("/artifact/open", editor, StringComparison.Ordinal);
+        Assert.Contains("/artifact/download", editor, StringComparison.Ordinal);
+        Assert.Contains("Href=\"@DownloadUrl(selected)\"", editor, StringComparison.Ordinal);
 
-        // Every caption the row uses exists in both languages.
-        string[] keys = ["MarkdownPreview", "OpenInExplorer", "OpenInVisualStudio", "OpenArtifactFailed"];
+        // Every caption the tab uses exists in both languages.
+        string[] keys =
+        [
+            "MarkdownPreview", "OpenInExplorer", "OpenInVisualStudio", "OpenArtifactFailed", "Download",
+            "FilesTitle", "ImportFile", "ImportDone", "ImportCancelled", "ImportTooLarge", "ImportFailed",
+            "OverwriteImportConfirm", "BinaryFileHint", "ArtifactsEmpty"
+        ];
         foreach (var resource in new[] { "Loc.resx", "Loc.ru.resx" })
         {
             var resx = File.ReadAllText(
