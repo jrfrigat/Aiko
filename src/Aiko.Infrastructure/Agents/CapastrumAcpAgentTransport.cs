@@ -46,66 +46,47 @@ public sealed class CapastrumAcpAgentTransport(
 
         try
         {
-            await using var client = await clients.StartAsync(
+            var outcome = await AcpAgentSessionRunner.RunAsync(
+                clients,
                 new AcpLaunchOptions(
                     executable,
                     acp.Args ?? [],
                     root,
                     acp.Environment,
-                    text =>
-                    {
-                        lock (updates)
-                        {
-                            if (updates.Count < 200)
-                            {
-                                updates.Add(text);
-                            }
-                            else
-                            {
-                                updates[^1] = text;
-                            }
-                        }
-                    },
-                    (path, token) => ReadAsync(root, path, token),
-                    (path, content, token) => WriteAsync(root, path, content, token),
+                    text => AddBounded(updates, text, 200),
+                    (path, token) => AcpWorkspaceFiles.ReadAsync(root, path, token),
+                    (path, content, token) => AcpWorkspaceFiles.WriteAsync(root, path, content, token),
                     (request, _) =>
                     {
                         var decision = AgentPermissionPolicy.Decide(root, request.Command);
-                        lock (permissions)
-                        {
-                            if (permissions.Count < 50)
-                            {
-                                permissions.Add(
-                                    $"{(ReferenceEquals(decision, ConfirmationResult.Denied) ? "denied" : "allowed")}: " +
-                                    $"{request.Title ?? request.ToolName ?? "tool"}");
-                            }
-                        }
-
+                        AddBounded(
+                            permissions,
+                            $"{(ReferenceEquals(decision, ConfirmationResult.Denied) ? "denied" : "allowed")}: " +
+                            $"{request.Title ?? request.ToolName ?? "tool"}",
+                            50);
                         return ValueTask.FromResult(decision);
                     }),
-                cancellationToken);
-
-            sessionId = await client.NewSessionAsync(
-                [AikoMcpServer(endpoint)],
-                cancellationToken);
-            await deliveries.UpdateAsync(
-                context.ProjectId,
-                context.Delivery with
+                [AcpAikoServer.From(endpoint)],
+                BuildPrompt(context),
+                async (startedSessionId, token) =>
                 {
-                    SessionId = sessionId,
-                    State = AgentDeliveryState.Running,
-                    StartedAtUtc = context.Delivery.StartedAtUtc ?? DateTimeOffset.UtcNow
+                    sessionId = startedSessionId;
+                    await deliveries.UpdateAsync(
+                        context.ProjectId,
+                        context.Delivery with
+                        {
+                            SessionId = startedSessionId,
+                            State = AgentDeliveryState.Running,
+                            StartedAtUtc = context.Delivery.StartedAtUtc ?? DateTimeOffset.UtcNow
+                        },
+                        token);
                 },
                 cancellationToken);
 
-            var response = await client.SendPromptAsync(
-                sessionId,
-                BuildPrompt(context),
-                cancellationToken);
-            var succeeded = response.StopReason is AcpStopReason.EndTurn;
+            var succeeded = outcome.Succeeded;
             var message = succeeded
                 ? LastText(updates)
-                : $"ACP stopped with {response.StopReason}.";
+                : $"ACP stopped with {outcome.StopReason}.";
             var permissionText = LastText(permissions);
             if (permissionText is { Length: > 0 })
             {
@@ -114,27 +95,34 @@ public sealed class CapastrumAcpAgentTransport(
                     : $"{message} ({permissionText})";
             }
 
-            try
-            {
-                await client.CloseSessionAsync(sessionId, CancellationToken.None);
-            }
-            catch
-            {
-                // The session is already gone; the delivery result is what matters.
-            }
-
-            await RevokeAsync(mcpEndpoints, endpoint);
-            return new AgentTransportResult(succeeded, sessionId, message);
+            return new AgentTransportResult(succeeded, outcome.SessionId, message);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            await RevokeAsync(mcpEndpoints, endpoint);
             throw;
         }
         catch (Exception exception)
         {
-            await RevokeAsync(mcpEndpoints, endpoint);
             return new AgentTransportResult(false, sessionId, exception.Message);
+        }
+        finally
+        {
+            await RevokeAsync(mcpEndpoints, endpoint);
+        }
+    }
+
+    private static void AddBounded(List<string> values, string text, int capacity)
+    {
+        lock (values)
+        {
+            if (values.Count < capacity)
+            {
+                values.Add(text);
+            }
+            else
+            {
+                values[^1] = text;
+            }
         }
     }
 
@@ -151,16 +139,6 @@ public sealed class CapastrumAcpAgentTransport(
             // A token that outlives the attempt is expired by its own lifetime; the result is what matters.
         }
     }
-
-    private static AcpMcpServer AikoMcpServer(AgentMcpEndpoint endpoint) => new()
-    {
-        Name = "aiko",
-        Type = "http",
-        Url = endpoint.Url,
-        Headers = endpoint.AccessToken is { Length: > 0 } token
-            ? [new AcpHttpHeader { Name = "Authorization", Value = $"Bearer {token}" }]
-            : null
-    };
 
     private static string BuildPrompt(AgentDeliveryContext context)
     {
@@ -186,40 +164,5 @@ public sealed class CapastrumAcpAgentTransport(
         {
             return updates.Count == 0 ? null : updates[^1];
         }
-    }
-
-    private static async ValueTask<string?> ReadAsync(
-        string root,
-        string path,
-        CancellationToken cancellationToken)
-    {
-        var full = Confine(root, path);
-        return File.Exists(full)
-            ? await File.ReadAllTextAsync(full, cancellationToken)
-            : null;
-    }
-
-    private static async ValueTask WriteAsync(
-        string root,
-        string path,
-        string content,
-        CancellationToken cancellationToken)
-    {
-        var full = Confine(root, path);
-        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        await File.WriteAllTextAsync(full, content, cancellationToken);
-    }
-
-    private static string Confine(string root, string path)
-    {
-        var full = Path.GetFullPath(path, root);
-        var prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
-        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new UnauthorizedAccessException(
-                $"ACP file access outside the project is not allowed: {path}");
-        }
-
-        return full;
     }
 }
