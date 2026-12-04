@@ -32,6 +32,33 @@ internal static class ExecutionEndpoints
                 await executions.FindAsync(executionId, cancellationToken) is { } execution
                     ? Results.Ok(execution)
                     : Results.NotFound());
+        app.MapGet(
+            "/api/v1/projects/{projectId}/executions/{executionId}/log",
+            async (
+                string projectId,
+                string executionId,
+                long? after,
+                int? limit,
+                IProjectCatalog projects,
+                IExecutionCoordinator executions,
+                IExecutionLogStore logs,
+                CancellationToken cancellationToken) =>
+            {
+                if (await projects.FindAsync(projectId, cancellationToken) is not { } project ||
+                    await executions.FindAsync(executionId, cancellationToken) is not { } execution ||
+                    !StringComparer.Ordinal.Equals(execution.Card.ProjectId, project.Id))
+                {
+                    return Results.NotFound();
+                }
+
+                var page = await logs.ReadAsync(
+                    project.Id,
+                    executionId,
+                    after ?? 0,
+                    Math.Clamp(limit ?? 500, 1, 500),
+                    cancellationToken);
+                return Results.Ok(page);
+            });
         app.MapPost(
             "/api/v1/projects/{projectId}/cards/{cardId}/executions",
             async (

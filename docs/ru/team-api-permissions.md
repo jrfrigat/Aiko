@@ -62,6 +62,7 @@ Relay-поверхность после блока — планируемая и
 | `/api/v1/projects/{}/executions/{}/commit-approval` | POST | `maintainer` | execution, human approval | 401/403/404 |
 | `/api/v1/projects/{}/executions/{}/complete` | POST | `contributor` | execution, попытка | 401/403/404 |
 | `/api/v1/projects/{}/executions/{}/handoff` | POST | `contributor` | execution, попытка | 401/403/404 |
+| `/api/v1/projects/{}/executions/{}/log` | GET | `viewer` | проект execution | 401/403/404 |
 | `/api/v1/projects/{}/executions/{}/pause` | POST | `contributor` | execution, попытка | 401/403/404 |
 | `/api/v1/projects/{}/executions/{}/resume` | POST | `contributor` | execution, попытка | 401/403/404 |
 | `/api/v1/projects/{}/executions/{}/scope-expansion` | POST | `contributor` | execution, scope карточки | 401/403/404 |

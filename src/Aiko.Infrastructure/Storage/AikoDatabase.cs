@@ -201,6 +201,24 @@ public sealed class AikoDatabase(AikoDataPaths paths)
 
             INSERT OR IGNORE INTO schema_migrations(version, applied_utc)
             VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+
+            -- Agent output of a stage execution, page by page. Telemetry rather than a project document:
+            -- it is bounded per execution, and a rebuild of this projection may lose it.
+            CREATE TABLE IF NOT EXISTS execution_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id TEXT NOT NULL,
+                execution_id TEXT NOT NULL,
+                stream TEXT NOT NULL,
+                text TEXT NOT NULL,
+                created_utc TEXT NOT NULL,
+                FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_execution_logs_execution
+            ON execution_logs(execution_id, id);
+
+            INSERT OR IGNORE INTO schema_migrations(version, applied_utc)
+            VALUES (10, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }

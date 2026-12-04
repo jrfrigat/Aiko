@@ -62,6 +62,7 @@ sync with the code. The relay surface after the block is planned and is not chec
 | `/api/v1/projects/{}/executions/{}/commit-approval` | POST | `maintainer` | execution, human approval | 401/403/404 |
 | `/api/v1/projects/{}/executions/{}/complete` | POST | `contributor` | execution, attempt | 401/403/404 |
 | `/api/v1/projects/{}/executions/{}/handoff` | POST | `contributor` | execution, attempt | 401/403/404 |
+| `/api/v1/projects/{}/executions/{}/log` | GET | `viewer` | execution's project | 401/403/404 |
 | `/api/v1/projects/{}/executions/{}/pause` | POST | `contributor` | execution, attempt | 401/403/404 |
 | `/api/v1/projects/{}/executions/{}/resume` | POST | `contributor` | execution, attempt | 401/403/404 |
 | `/api/v1/projects/{}/executions/{}/scope-expansion` | POST | `contributor` | execution, card scope | 401/403/404 |

@@ -25,6 +25,12 @@ public static class AikoEventTypes
     /// <summary>A stage execution changed; the payload is the StageExecution JSON.</summary>
     public const string ExecutionUpdated = "execution.updated";
 
+    /// <summary>
+    /// A line of agent output was recorded for a stage execution. The payload is the
+    /// <see cref="ExecutionLogLine"/> JSON; a client that missed lines reads them from the log endpoint.
+    /// </summary>
+    public const string ExecutionLog = "execution.log";
+
     /// <summary>The project's command queue changed: a command was placed, taken or closed. The payload is the
     /// <see cref="Aiko.Domain.Execution.CardCommand"/> JSON.</summary>
     public const string CommandsUpdated = "commands.updated";

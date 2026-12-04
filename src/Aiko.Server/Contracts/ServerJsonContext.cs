@@ -70,6 +70,8 @@ namespace Aiko.Server.Contracts;
 [JsonSerializable(typeof(IReadOnlyList<ReleasePlanCardView>))]
 [JsonSerializable(typeof(AikoEvent))]
 [JsonSerializable(typeof(IReadOnlyList<AikoEvent>))]
+[JsonSerializable(typeof(ExecutionLogLine))]
+[JsonSerializable(typeof(IReadOnlyList<ExecutionLogLine>))]
 [JsonSerializable(typeof(MoveCardRequest))]
 [JsonSerializable(typeof(ArchiveCardRequest))]
 [JsonSerializable(typeof(ArchiveFinishedCardsRequest))]
