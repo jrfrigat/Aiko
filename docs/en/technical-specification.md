@@ -329,6 +329,13 @@ A Stage contains:
 The user can create a Stage and write an instruction. Aiko turns it into an internal skill.
 The MCP tool list stays stable; the dynamic instruction is returned through the stage context.
 
+Every stage instruction Aiko ships carries one rule: the agent acts only on what it understands. The base
+template states the rule in every stage and states it in full in the analysis and implementation stages -
+when the task, its scope or an approach is unclear or would conflict with the architecture, compatibility or
+the project's conventions, the agent stops and asks the user, offers the alternatives with their tradeoffs,
+and does not carry out a weak instruction silently. The project context repeats the rule, so a project whose
+workflows predate the template reads it too.
+
 Two stage ids are **reserved**, and the engine enforces both rather than trusting the document: a pipeline
 begins with `backlog` and ends with `done`. `WorkflowDefinition.BacklogStageId` / `IsBacklog` and
 `WorkflowDefinition.DoneStageId` / `IsDone` state them, `WorkflowDefinition.IsLastStage` reads the end of a

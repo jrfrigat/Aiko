@@ -42,7 +42,13 @@ public class ToolAnswerBudgetSpecs(AikoServerFixture fixture, ITestOutputHelper 
     private const int AShortRun = 1024;
 
     /// <summary>The project context is a document by nature: types, stages, rules, scoring, memory.</summary>
-    private const int ADocument = 14_500;
+    /// <remarks>
+    /// Raised from 14 500 when every stage instruction began carrying the rule to stop and ask the user: the
+    /// rule is what keeps a stage from being worked through on a guess, so its cost belongs to the document.
+    /// The per-stage wording is shared constants in the built-in template; the rest of the document is
+    /// unchanged.
+    /// </remarks>
+    private const int ADocument = 17_500;
 
     /// <summary>
     /// The tool list is read at the start of every session, before the agent has asked anything, so every

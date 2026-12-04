@@ -106,6 +106,64 @@ public sealed class ShippedTemplateSpecs
             projection => string.Equals(projection.GetProperty("id").GetString(), "epics", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// The rule the user asked for everywhere: every stage tells the agent to stop and ask when the work is
+    /// unclear, and the stages where the work is decided carry the longer form.
+    /// </summary>
+    [Fact]
+    public async Task Every_stage_of_the_base_template_asks_the_agent_to_challenge_and_clarify()
+    {
+        var shippedPath = Path.Combine(
+            FindRepositoryRoot(),
+            "assets",
+            "templates",
+            ProjectTemplate.DefaultId,
+            "template.json");
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(shippedPath));
+        var workflows = document.RootElement.GetProperty("workflows");
+
+        foreach (var workflow in workflows.EnumerateArray())
+        {
+            foreach (var stage in workflow.GetProperty("stages").EnumerateArray())
+            {
+                Assert.Contains(
+                    "stop and ask the user",
+                    stage.GetProperty("instruction").GetString(),
+                    StringComparison.Ordinal);
+            }
+        }
+
+        Assert.Contains(
+            "clarifying questions",
+            InstructionOf(workflows, "task", "analysis"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "weak instruction",
+            InstructionOf(workflows, "task", "implementation"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "clarifying questions",
+            InstructionOf(workflows, "story", "elaboration"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "weak instruction",
+            InstructionOf(workflows, "story", "in-progress"),
+            StringComparison.Ordinal);
+
+        static string InstructionOf(JsonElement workflows, string workflowId, string stageId) =>
+            workflows.EnumerateArray()
+                .Single(workflow => string.Equals(
+                    workflow.GetProperty("id").GetString(),
+                    workflowId,
+                    StringComparison.Ordinal))
+                .GetProperty("stages").EnumerateArray()
+                .Single(stage => string.Equals(
+                    stage.GetProperty("id").GetString(),
+                    stageId,
+                    StringComparison.Ordinal))
+                .GetProperty("instruction").GetString()!;
+    }
+
     /// <summary>Walks up from this assembly to the solution file, as the other specs do.</summary>
     private static string FindRepositoryRoot()
     {

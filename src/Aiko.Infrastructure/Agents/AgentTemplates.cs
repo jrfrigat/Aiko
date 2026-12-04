@@ -193,6 +193,10 @@ internal static class AgentTemplates
         """
         Create a card in Aiko. The user named a type first and then what the card is about.
 
+        Before creating the card, check that the type, the scope and the parent are clear. If anything is
+        unclear, conflicts with the architecture or the project's conventions, stop and ask the user instead of
+        guessing; do not carry out a weak instruction silently.
+
         Read aiko_get_project_context first: it lists every card type this project defines, the workflow
         behind each one, the stages of its pipeline, the size grid and the scoring criteria. Use the type the
         user named; if they named none, ask which type they mean.
@@ -229,6 +233,10 @@ internal static class AgentTemplates
         """
         Create a sub-card in Aiko under an existing card. The user named the parent card id first, then the
         type and then what the sub-task is about.
+
+        Before creating the sub-card, check that the parent, the type and the scope are clear. If anything is
+        unclear or conflicts with the project's conventions, stop and ask the user instead of guessing; do not
+        carry out a weak instruction silently.
 
         Read aiko_get_project_context and aiko_get_card for the parent. The context lists every card type,
         its workflow, the size grid and the scoring criteria; the parent says what the whole thing is about,
@@ -333,6 +341,10 @@ internal static class AgentTemplates
         Work the project's board: take the cards whose pipeline is unfinished, in board order, and drive
         each one to the end of its own workflow. This is what the board's "work the board" button asks for,
         and what the user means by running the board.
+
+        If a card's request or a stage's instruction is unclear, or would conflict with the architecture,
+        compatibility or the project's conventions, stop and ask the user clarifying questions before changing
+        anything; do not carry out a weak instruction silently.
 
         Read aiko_get_project_context for the card types and their pipelines, and aiko_list_board for the
         cards, where each stage got to, and the priority the board shows them with. That order is the
@@ -444,6 +456,11 @@ internal static class AgentTemplates
     public static string Run(string agentAdapterId) => $"""
         Run a card in Aiko. The user named the card: its id is the first argument, an optional stage id may
         follow as the second, and --all may follow as the last one.
+
+        Before changing anything, check that the card's request, its scope and the stage's instruction are
+        clear. If anything is unclear, or conflicts with the architecture, compatibility or the project's
+        conventions, stop and ask the user clarifying questions and propose the alternatives with their
+        tradeoffs; do not carry out a weak instruction silently.
 
         Read aiko_get_project_context and aiko_get_card for that card. The context lists the card's type, its
         pipeline and what each stage demands; the card says which stage it is in right now, and which cards
@@ -591,7 +608,7 @@ internal static class AgentTemplates
         Summarize the current work: list cards with aiko_list_cards and their executions to report
         what is in progress, what is waiting for the user and what is done. Use the thin list; do not pass
         fullCards or history unless the question is about the archive or a small, filtered set, and read one
-        card whole with aiko_get_card.
+        card whole with aiko_get_card. If the state of the work is unclear, ask the user rather than guessing.
         """;
 
     /// <summary>
@@ -932,7 +949,10 @@ internal static class AgentTemplates
         for and working each child before going back to its parent, and even then it stops when a stage asks the
         user a question, when an agent fails or hits its limit, when a stage forbids an action, or when a
         required artifact cannot be produced. Read the
-        project context before touching files. Warn before modifying files outside the card scopeFiles and
+        project context before touching files. If the request, its scope or the approach is unclear - or
+        conflicts with the architecture, compatibility or the project's conventions - stop and ask the user
+        clarifying questions before changing anything; do not carry out a weak instruction silently. Warn
+        before modifying files outside the card scopeFiles and
         record the actual changed files. Read card lists in their thin form (aiko_list_cards and
         aiko_list_board default to it); fullCards is for a small, filtered set of whole documents, and
         history adds the archive - neither is for finding current work. A project can be linked to other
@@ -958,8 +978,11 @@ internal static class AgentTemplates
         alwaysApply: true
         ---
 
-        When Aiko MCP is available, read its project context before project work. Any work the user asks for
-        starts with a card: create it in Aiko first and stop there - the work begins when the user asks for it.
+        When Aiko MCP is available, read its project context before project work. If the request or the
+        approach is unclear, or conflicts with the architecture, compatibility or the project's conventions,
+        stop and ask the user before acting; do not carry out a weak instruction silently. Any work the user
+        asks for starts with a card: create it in Aiko first and stop there - the work begins when the user asks
+        for it.
         An order is still a request: it earns a card, not a run.
         The card's feed is the notebook between stages: read it with aiko_list_comments before you work a stage,
         and post the outcome with aiko_add_comment before you complete it, signed with your adapter id.

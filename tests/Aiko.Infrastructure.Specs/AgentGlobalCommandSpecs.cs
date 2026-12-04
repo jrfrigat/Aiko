@@ -69,6 +69,15 @@ public sealed class AgentGlobalCommandSpecs
     }
 
     [Fact]
+    public void The_agent_contract_asks_before_it_acts()
+    {
+        Assert.Contains("stop and ask the user", AgentTemplates.ProjectInstructions, StringComparison.Ordinal);
+        Assert.Contains("stop and ask the user", AgentTemplates.CursorRule, StringComparison.Ordinal);
+        Assert.Contains("weak instruction", AgentTemplates.Create, StringComparison.Ordinal);
+        Assert.Contains("weak instruction", AgentTemplates.Run("cline"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_update_procedure_keeps_the_check_and_the_person_in_place()
     {
         var body = AgentTemplates.GlobalUpdate;

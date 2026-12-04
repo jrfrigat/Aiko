@@ -131,6 +131,11 @@ internal sealed class ProjectContextTools(
             aiko_list_cards and aiko_list_board answer thin by default. fullCards is rarely needed and only for a
             small filtered set; history adds the archive; search finds one card.
 
+            Before acting, check that the request and the approach are clear. If anything is unclear, or
+            conflicts with the architecture, compatibility or the project's conventions, stop and ask the user
+            clarifying questions and propose the alternatives with their tradeoffs; do not carry out a weak
+            instruction silently.
+
             The state of the project is read and written through these tools - the queue with
             aiko_list_work_queue, a card with aiko_get_card, what sits beside it with aiko_save_card_artifact,
             the links with aiko_list_links, the discussion with aiko_list_comments. Do not open a file

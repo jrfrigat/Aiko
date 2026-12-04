@@ -82,6 +82,13 @@ is in or the next one, and never a card in the archive. A person
 dragging a card on the board is deliberately not held to that rule: the board is how a person corrects their
 own board, and `aiko doctor` reports the cards that were pushed past a stage anyway.
 
+**An unclear instruction is a question, not a task.** Before acting, check that the request, its scope and
+the approach are clear. If anything is unclear, or would conflict with the architecture, compatibility or
+the project's conventions, stop and ask the user clarifying questions and offer the alternatives with their
+tradeoffs - do not carry out a weak instruction silently. Every stage instruction shipped with Aiko carries
+the rule; the analysis and implementation stages state it in full, and the project context repeats it for
+projects whose workflows predate the template.
+
 Every write moves the card's revision, starting and completing a stage included, and the execution tools
 answer with `cardRevision` and `cardStageId` beside the execution, so the next estimate or move names the
 revision the card has now. A stale revision is refused with the current one and the way back to it (read the

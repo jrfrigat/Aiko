@@ -18,6 +18,26 @@ namespace Aiko.Infrastructure.Projects;
 /// </remarks>
 internal static class BuiltInProjectTemplate
 {
+    /// <summary>
+    /// The rule every stage carries: an agent stops and asks when the request or the approach is unclear, or
+    /// would conflict with the architecture, compatibility or the project's conventions.
+    /// </summary>
+    internal const string GeneralRule =
+        "If the request or the chosen approach is unclear or conflicts with the architecture, compatibility or "
+        + "the project's conventions, stop and ask the user before acting.";
+
+    /// <summary>The rule an analysis stage carries: decide only what is understood, and offer the alternatives.</summary>
+    internal const string AnalysisRule =
+        "If the task, its scope or an approach is unclear, or would conflict with the architecture, "
+        + "compatibility or the project's conventions, stop and ask the user clarifying questions before "
+        + "deciding; propose the alternatives with their tradeoffs instead of choosing silently.";
+
+    /// <summary>The rule an implementation stage carries: no silent change on an ambiguous instruction.</summary>
+    internal const string ImplementationRule =
+        "If the work is ambiguous or conflicts with the architecture, compatibility or the project's "
+        + "conventions, stop and ask the user before changing anything; do not carry out a weak instruction "
+        + "silently.";
+
     /// <summary>Builds the default template, fully stated: settings, pipelines, projections and memory.</summary>
     public static ProjectTemplate Create() => new(
         ProjectTemplate.DefaultId,
@@ -48,9 +68,9 @@ internal static class BuiltInProjectTemplate
             "epic",
             "Epics",
             [
-                Stage("backlog", "Backlog", 10, "Epic", "Clarify what the epic is for, where its boundary is and which stories or tasks carry it, and state that on the card. An epic holds a goal together rather than being a unit of work: what fits in a single stage is a story. Re-estimate the card with aiko_estimate_card when the picture changes.", "inbox", "secondary"),
-                Stage("in-progress", "In progress", 20, "Epic", "Coordinate the child stories and tasks: keep the epic's scope honest, move the work into them instead of doing it on the epic itself, and re-estimate the card with aiko_estimate_card after every change so its score says what the epic now holds.", "code", "warning"),
-                Stage("done", "Done", 30, "Epic", "Verify that the epic's outcome was reached - its child stories are finished or deliberately dropped - and record the result. Before completing the stage, re-estimate the card with aiko_estimate_card; readiness tends to the top of its range.", "done-all", "success")
+                Stage("backlog", "Backlog", 10, "Epic", "Clarify what the epic is for, where its boundary is and which stories or tasks carry it, and state that on the card. An epic holds a goal together rather than being a unit of work: what fits in a single stage is a story. Re-estimate the card with aiko_estimate_card when the picture changes. " + GeneralRule, "inbox", "secondary"),
+                Stage("in-progress", "In progress", 20, "Epic", "Coordinate the child stories and tasks: keep the epic's scope honest, move the work into them instead of doing it on the epic itself, and re-estimate the card with aiko_estimate_card after every change so its score says what the epic now holds. " + ImplementationRule, "code", "warning"),
+                Stage("done", "Done", 30, "Epic", "Verify that the epic's outcome was reached - its child stories are finished or deliberately dropped - and record the result. Before completing the stage, re-estimate the card with aiko_estimate_card; readiness tends to the top of its range. " + GeneralRule, "done-all", "success")
             ],
             1,
             "A goal held across several stories or tasks. An epic is not implemented in one stage: it is the "
@@ -65,13 +85,13 @@ internal static class BuiltInProjectTemplate
             "story",
             "Stories",
             [
-                Stage("backlog", "Backlog", 10, "Story", "Clarify the value, the boundaries and the links of this story, and state its requirements on the card. Re-estimate the card with aiko_estimate_card when the picture changes.", "inbox", "secondary"),
+                Stage("backlog", "Backlog", 10, "Story", "Clarify the value, the boundaries and the links of this story, and state its requirements on the card. Re-estimate the card with aiko_estimate_card when the picture changes. " + GeneralRule, "inbox", "secondary"),
                 Stage(
                     "elaboration",
                     "Elaboration",
                     20,
                     "Story",
-                    "Work out the requirements and the architectural constraints of this story and record them in analysis.md. Before completing the stage, re-estimate the card with aiko_estimate_card - app-point and readiness - with what you learned.",
+                    "Work out the requirements and the architectural constraints of this story and record them in analysis.md. Before completing the stage, re-estimate the card with aiko_estimate_card - app-point and readiness - with what you learned. " + AnalysisRule,
                     "description",
                     "primary",
                     [
@@ -80,9 +100,9 @@ internal static class BuiltInProjectTemplate
                             "The outcome of the story elaboration.",
                             MissingArtifactPolicy.NeedsAttention)
                     ]),
-                Stage("ready", "Ready for decomposition", 30, "Story", "Check that the requirements are unambiguous and that the story can be split into tasks. Before completing the stage, re-estimate the card with aiko_estimate_card; readiness must match the story as it is now.", "pending", "tertiary"),
-                Stage("in-progress", "In progress", 40, "Story", "Coordinate the implementation of the child tasks. After every change, re-estimate the card with aiko_estimate_card so its score says what the story now does.", "code", "warning"),
-                Stage("done", "Done", 50, "Story", "Verify that the story's outcome was reached and summarize it. Before completing the stage, re-estimate the card with aiko_estimate_card; readiness tends to the top of its range.", "done-all", "success")
+                Stage("ready", "Ready for decomposition", 30, "Story", "Check that the requirements are unambiguous and that the story can be split into tasks. Before completing the stage, re-estimate the card with aiko_estimate_card; readiness must match the story as it is now. " + GeneralRule, "pending", "tertiary"),
+                Stage("in-progress", "In progress", 40, "Story", "Coordinate the implementation of the child tasks. After every change, re-estimate the card with aiko_estimate_card so its score says what the story now does. " + ImplementationRule, "code", "warning"),
+                Stage("done", "Done", 50, "Story", "Verify that the story's outcome was reached and summarize it. Before completing the stage, re-estimate the card with aiko_estimate_card; readiness tends to the top of its range. " + GeneralRule, "done-all", "success")
             ],
             1,
             "A functional requirement or a user-facing capability, large enough to be decomposed into tasks. "
@@ -97,13 +117,13 @@ internal static class BuiltInProjectTemplate
             "task",
             "Tasks",
             [
-                Stage("backlog", "Backlog", 10, "Task", "Clarify the request, the scope and the links of this task, and state its requirements on the card. Re-estimate the card with aiko_estimate_card when they change.", "inbox", "secondary"),
+                Stage("backlog", "Backlog", 10, "Task", "Clarify the request, the scope and the links of this task, and state its requirements on the card. Re-estimate the card with aiko_estimate_card when they change. " + GeneralRule, "inbox", "secondary"),
                 Stage(
                     "analysis",
                     "Analysis",
                     20,
                     "Task",
-                    "Analyse the task, its risks and the implementation options and record them in analysis.md. Before completing the stage, re-estimate the card with aiko_estimate_card - app-point and readiness - with what you learned.",
+                    "Analyse the task, its risks and the implementation options and record them in analysis.md. Before completing the stage, re-estimate the card with aiko_estimate_card - app-point and readiness - with what you learned. " + AnalysisRule,
                     "description",
                     "primary",
                     [
@@ -117,7 +137,7 @@ internal static class BuiltInProjectTemplate
                     "Implementation",
                     30,
                     "Task",
-                    "Implement the task and record the files you actually changed. Before completing the stage, re-estimate the card with aiko_estimate_card: readiness must describe the card as it is after the change, and app-point only changes when the work altered the technical debt.",
+                    "Implement the task and record the files you actually changed. Before completing the stage, re-estimate the card with aiko_estimate_card: readiness must describe the card as it is after the change, and app-point only changes when the work altered the technical debt. " + ImplementationRule,
                     "code",
                     "warning",
                     [
@@ -126,8 +146,8 @@ internal static class BuiltInProjectTemplate
                             "The outcome of the implementation and its verification.",
                             MissingArtifactPolicy.Warn)
                     ]),
-                Stage("review", "Review", 40, "Task", "Check the result, the tests and any deviation from the declared scope. Before completing the stage, re-estimate the card with aiko_estimate_card with what is left to do.", "check-circle", "info"),
-                Stage("done", "Done", 50, "Task", "Record the outcome of this task. Before completing the stage, re-estimate the card with aiko_estimate_card; readiness tends to the top of its range.", "done-all", "success")
+                Stage("review", "Review", 40, "Task", "Check the result, the tests and any deviation from the declared scope. Before completing the stage, re-estimate the card with aiko_estimate_card with what is left to do. " + GeneralRule, "check-circle", "info"),
+                Stage("done", "Done", 50, "Task", "Record the outcome of this task. Before completing the stage, re-estimate the card with aiko_estimate_card; readiness tends to the top of its range. " + GeneralRule, "done-all", "success")
             ],
             1,
             "An atomic unit of work an agent carries out within a single stage: one change, one verification. "
