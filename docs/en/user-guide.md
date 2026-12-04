@@ -406,9 +406,9 @@ adapter can appear several times - the same Claude Code on a subscription, a Dee
 local model) and press **Start stage**. The run panel shows the live log, with *follow* on by default;
 **Pause run**, **Resume run** and **Cancel run** reach the process, not only the record, and the
 attempt history names the instance, the state and both timestamps. An automatic launch needs an ACP
-instance with an executable; a `command` agent is not started this way and stays in the queue. A
-repeated start of a stage that is already working answers with the same run instead of starting a
-second process.
+instance with an executable; a `command` agent is never started this way - its work comes through the
+project's command queue. A repeated start of a stage that is already working answers with the same run
+instead of starting a second process.
 
 A confidently recognised rate limit hands an automatic run to the next enabled instance the stage
 allows - another instance of the same adapter counts, which is what naming them is for - and tells it
