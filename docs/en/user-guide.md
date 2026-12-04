@@ -162,6 +162,9 @@ configured, in which case the button completes it. An agent that is not on `PATH
 `aiko agent install` command instead of the button. The MCP entry for one project is added separately:
 `aiko agent install --project <id>`.
 
+The **Agents** page within a project loads that project's effective configuration before opening the
+editor. If the load fails, use **Retry** on the page.
+
 ## Settings
 
 Configuration lives in three places, and the narrower one wins:

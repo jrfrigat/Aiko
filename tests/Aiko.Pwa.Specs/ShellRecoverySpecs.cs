@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Aiko.Application.Agents;
 using Aiko.Application.Contracts;
+using Aiko.Domain.Execution;
 using Aiko.Pwa.Contracts;
 using Aiko.Pwa.Services;
 using Microsoft.AspNetCore.Components;
@@ -26,6 +27,11 @@ public sealed class ShellRecoverySpecs
         "Aiko",
         @"C:\Projects\Aiko",
         "aiko");
+    private static readonly RegisteredProject OtherProject = new(
+        "01a0aec7627476cb9e622df271b9b210",
+        "Other",
+        @"C:\Projects\Other",
+        "other");
 
     [Fact]
     public async Task A_tab_that_met_a_daemon_that_was_down_says_so_and_has_kept_its_empty_shell()
@@ -70,6 +76,51 @@ public sealed class ShellRecoverySpecs
         Assert.False(string.IsNullOrEmpty(state.Error));
     }
 
+    [Fact]
+    public async Task A_late_agent_configuration_answer_cannot_replace_the_new_projects_editor()
+    {
+        var late = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var daemon = new StubDaemon
+        {
+            OverrideResponse = path => path switch
+            {
+                "/api/v1/projects/aiko/board" => Task.FromResult(
+                    StubDaemon.Json(new ProjectBoardSnapshot(Project, [], [], [], [], []))),
+                "/api/v1/projects/other/board" => Task.FromResult(
+                    StubDaemon.Json(new ProjectBoardSnapshot(OtherProject, [], [], [], [], []))),
+                var route when route.EndsWith("/settings", StringComparison.Ordinal) =>
+                    Task.FromResult(StubDaemon.Json<AppSettingsView?>(null)),
+                var route when route == $"/api/v1/projects/{Project.Id}/agent-configs" => late.Task,
+                var route when route == $"/api/v1/projects/{OtherProject.Id}/agent-configs" =>
+                    Task.FromResult(AgentResponse("Other project")),
+                _ => null,
+            },
+        };
+        var state = CreateState(daemon);
+        await state.EnsureProjectAsync(Project.Handle);
+        var oldRead = state.LoadAgentConfigsAsync(Project.Id);
+
+        await state.EnsureProjectAsync(OtherProject.Handle);
+        Assert.Null(state.AgentConfigsProjectId);
+        Assert.Empty(state.AgentConfigs);
+        Assert.False(await state.SaveAgentConfigAsync(Project.Id, new AgentConfig(Id: "shared")));
+        await state.LoadAgentConfigsAsync(OtherProject.Id);
+
+        late.SetResult(AgentResponse("First project"));
+        await oldRead;
+
+        Assert.Equal(OtherProject.Id, state.AgentConfigsProjectId);
+        Assert.Equal("Other project", Assert.Single(state.AgentConfigs).DisplayName);
+    }
+
+    private static HttpResponseMessage AgentResponse(string name) =>
+        StubDaemon.Json<IReadOnlyList<EffectiveAgentConfig>>(
+        [
+            new("shared", true, AgentTransport.Command, AgentTransport.Command, 0,
+                AgentCapabilityProfile.Default, null, null, true, [AgentTransport.Command],
+                new Dictionary<string, AgentConfigSource>(), DisplayName: name),
+        ]);
+
     /// <summary>The client state under test, over a stub daemon and with no browser at all.</summary>
     private static WorkspaceState CreateState(StubDaemon daemon) => new(
         new HttpClient(daemon) { BaseAddress = new Uri("http://localhost:5180/") },
@@ -84,6 +135,8 @@ public sealed class ShellRecoverySpecs
         /// <summary>Whether the daemon is up. A request to a daemon that is not answers 503, as a stopped one does.</summary>
         public bool Running { get; set; } = true;
 
+        public Func<string, Task<HttpResponseMessage>?>? OverrideResponse { get; init; }
+
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
@@ -96,6 +149,11 @@ public sealed class ShellRecoverySpecs
             // The bodies are built from the client's own types and options, so a shape the client cannot read
             // fails here for the same reason it would fail against the daemon.
             var path = request.RequestUri!.AbsolutePath;
+            if (OverrideResponse?.Invoke(path) is { } response)
+            {
+                return response;
+            }
+
             IReadOnlyList<RegisteredProject> projects = [Project];
             var body = path switch
             {
@@ -109,6 +167,12 @@ public sealed class ShellRecoverySpecs
                 Content = new StringContent(body, Encoding.UTF8, "application/json"),
             });
         }
+
+        public static HttpResponseMessage Json<T>(T value) => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(JsonSerializer.Serialize(value, PwaJson.Options),
+                Encoding.UTF8, "application/json"),
+        };
 
         /// <summary>The daemon's own identification, as the top bar reads it.</summary>
         private static SystemInfo Identity() => new(

@@ -8,7 +8,8 @@
 <PageTitle>@Loc.Get("ProjectAgentsTitle")</PageTitle>
 <FlareText Element="h1" Class="aiko-visually-hidden" Typo="TypographyScale.HeadlineSmall">@Loc.Get("ProjectAgentsTitle")</FlareText>
 
-@if (State.BoardPending)
+@if (State.BoardPending || (CurrentBoard is { } pendingBoard &&
+    !string.Equals(State.AgentConfigsProjectId, pendingBoard.Project.Id, StringComparison.Ordinal)))
 {
     <AikoSkeletonRegion>
         <FlareStack Gap="FlareSpacing.Medium">
@@ -17,18 +18,24 @@
         </FlareStack>
     </AikoSkeletonRegion>
 }
-else if (State.Board is not { } board)
+else if (CurrentBoard is not { } board)
 {
     <FlareAlert Severity="AlertSeverity.Info" Variant="AlertVariant.Text">@Loc.Get("BoardUnavailable")</FlareAlert>
 }
+else if (State.AgentConfigsError is { } error)
+{
+    <FlareAlert Severity="AlertSeverity.Error" Variant="AlertVariant.Outlined">@error</FlareAlert>
+    <FlareButton OnClick="() => State.LoadAgentConfigsAsync(board.Project.Id)">@Loc.Get("Retry")</FlareButton>
+}
 else
 {
-    <AgentInstances ProjectId="@board.Project.Id"
+    <AgentInstances @key="board.Project.Id"
+                    ProjectId="@board.Project.Id"
                     Configs="State.AgentConfigs"
                     Adapters="State.Agents"
-                    Save="SaveAsync"
-                    Remove="RemoveAsync"
-                    Reload="ReloadAsync"
+                    Save="config => State.SaveAgentConfigAsync(board.Project.Id, config)"
+                    Remove="instanceId => State.DeleteProjectAgentConfigAsync(board.Project.Id, instanceId)"
+                    Reload="() => State.LoadAgentConfigsAsync(board.Project.Id)"
                     Title="@Loc.Get("AgentInstancesTitle")"
                     Hint="@Loc.Get("ProjectAgentsInstancesHint")">
         <HeaderContent>
@@ -52,22 +59,40 @@ else
 }
 
 @code {
-    private string? _loadedProjectId;
+    private long? _requestedGeneration;
+
+    private ProjectBoardSnapshot? CurrentBoard =>
+        State.Board is { } board &&
+        (string.Equals(board.Project.Id, ProjectId, StringComparison.Ordinal) ||
+         string.Equals(board.Project.Handle, ProjectId, StringComparison.Ordinal))
+            ? board
+            : null;
 
     protected override void OnInitialized() => State.Changed += OnStateChanged;
 
     protected override async Task OnParametersSetAsync()
     {
         await State.EnsureProjectAsync(ProjectId);
-        if (State.Board is { } board &&
-            !StringComparer.Ordinal.Equals(_loadedProjectId, board.Project.Id))
-        {
-            _loadedProjectId = board.Project.Id;
-            await State.LoadAgentConfigsAsync(board.Project.Id);
-        }
+        await LoadCurrentProjectAsync();
     }
 
-    private Task OnStateChanged() => InvokeAsync(StateHasChanged);
+    private async Task LoadCurrentProjectAsync()
+    {
+        if (State.Loading || CurrentBoard is not { } board ||
+            _requestedGeneration == State.ProjectGeneration)
+        {
+            return;
+        }
+
+        _requestedGeneration = State.ProjectGeneration;
+        await State.LoadAgentConfigsAsync(board.Project.Id);
+    }
+
+    private Task OnStateChanged() => InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        await LoadCurrentProjectAsync();
+    });
 
     public ValueTask DisposeAsync()
     {
@@ -76,19 +101,4 @@ else
     }
 
     [Parameter] public string ProjectId { get; set; } = string.Empty;
-
-    private Task<bool> SaveAsync(AgentConfig config) =>
-        State.Board is { } board
-            ? State.SaveAgentConfigAsync(board.Project.Id, config)
-            : Task.FromResult(false);
-
-    private Task<bool> RemoveAsync(string instanceId) =>
-        State.Board is { } board
-            ? State.DeleteProjectAgentConfigAsync(board.Project.Id, instanceId)
-            : Task.FromResult(false);
-
-    private Task ReloadAsync() =>
-        State.Board is { } board
-            ? State.LoadAgentConfigsAsync(board.Project.Id)
-            : Task.CompletedTask;
 }

@@ -37,6 +37,8 @@ internal sealed class WorkspaceState : IAsyncDisposable
     private DotNetObjectReference<WorkspaceState>? _visibility;
     private bool _shellLoaded;
     private bool _disposed;
+    private long _projectGeneration;
+    private long _agentConfigsLoadGeneration;
 
     /// <summary>
     /// Creates the state over the app's HTTP client, the browser's navigation and its JS runtime.
@@ -69,6 +71,10 @@ internal sealed class WorkspaceState : IAsyncDisposable
 
     /// <summary>Effective agent configurations of the open project.</summary>
     public IReadOnlyList<EffectiveAgentConfig> AgentConfigs { get; private set; } = [];
+
+    internal string? AgentConfigsProjectId { get; private set; }
+    internal string? AgentConfigsError { get; private set; }
+    internal long ProjectGeneration => _projectGeneration;
 
     /// <summary>
     /// Effective agent configurations of the installation: adapter defaults plus the user-level layer.
@@ -297,6 +303,7 @@ internal sealed class WorkspaceState : IAsyncDisposable
         SelectedProjectId = projectId;
         Board = null;
         SettingsView = null;
+        var generation = ResetProjectAgentConfigs();
         // The connections belong to the project that was open: left in place they were drawn as the new
         // project's until the read below came back, which is the other half of the settings screen's flicker
         // (TASK-334). The board and the effective settings are cleared for the same reason.
@@ -306,13 +313,19 @@ internal sealed class WorkspaceState : IAsyncDisposable
         try
         {
             await LoadBoardAsync();
-            await LoadProjectConnectionsAsync();
-            await ConnectEventsAsync();
+            if (generation == _projectGeneration)
+            {
+                await LoadProjectConnectionsAsync();
+                await ConnectEventsAsync();
+            }
         }
         finally
         {
-            Loading = false;
-            await NotifyAsync();
+            if (generation == _projectGeneration)
+            {
+                Loading = false;
+                await NotifyAsync();
+            }
         }
     }
 
@@ -331,7 +344,9 @@ internal sealed class WorkspaceState : IAsyncDisposable
         SelectedProjectId = null;
         Board = null;
         SettingsView = null;
+        ResetProjectAgentConfigs();
         ProjectConnections = [];
+        Loading = false;
         await _events.CloseAsync();
         EventsConnected = false;
         EventsStatusMessage = null;
@@ -347,6 +362,7 @@ internal sealed class WorkspaceState : IAsyncDisposable
         // Taken before the read starts: whether this attempt still speaks for the tab is decided when it ends,
         // not when it begins.
         var epoch = _presence.Epoch;
+        var generation = _projectGeneration;
         if (SelectedProjectId is null)
         {
             // Nothing is read here, so nothing is cleared either: the plate going away is the reward of a read
@@ -361,10 +377,22 @@ internal sealed class WorkspaceState : IAsyncDisposable
         try
         {
             var projectId = Uri.EscapeDataString(SelectedProjectId);
-            Board = await _http.GetFromJsonAsync<ProjectBoardSnapshot>(
+            var board = await _http.GetFromJsonAsync<ProjectBoardSnapshot>(
                 $"api/v1/projects/{projectId}/board", PwaJson.Options);
-            SettingsView = await _http.GetFromJsonAsync<AppSettingsView>(
+            if (generation != _projectGeneration)
+            {
+                return;
+            }
+
+            Board = board;
+            var settings = await _http.GetFromJsonAsync<AppSettingsView>(
                 $"api/v1/projects/{projectId}/settings", PwaJson.Options);
+            if (generation != _projectGeneration)
+            {
+                return;
+            }
+
+            SettingsView = settings;
             await ReloadCommandsAsync(projectId);
             // The board is here, so a message saying it is not is no longer true. Cleared on the success of the
             // read rather than at its start: an attempt that fails must not take the plate away on its way in.
@@ -375,6 +403,11 @@ internal sealed class WorkspaceState : IAsyncDisposable
             // A read that was in flight while the tab was away says nothing about the board the person is
             // looking at now: its failure is dropped, and the read the return schedules is the one that gets to
             // speak. A read made while the tab is on screen is reported as it always was.
+            if (generation != _projectGeneration)
+            {
+                return;
+            }
+
             if (_presence.IsCurrent(epoch))
             {
                 Error = FailureText.Describe(exception);
@@ -440,16 +473,37 @@ internal sealed class WorkspaceState : IAsyncDisposable
     /// </summary>
     public async Task LoadAgentConfigsAsync(string projectId)
     {
+        if (!IsActiveProject(projectId))
+        {
+            return;
+        }
+
+        var projectGeneration = _projectGeneration;
+        var loadGeneration = ++_agentConfigsLoadGeneration;
+        IReadOnlyList<EffectiveAgentConfig> configs = [];
+        string? error = null;
         try
         {
-            AgentConfigs = await _http.GetFromJsonAsync<IReadOnlyList<EffectiveAgentConfig>>(
+            configs = await _http.GetFromJsonAsync<IReadOnlyList<EffectiveAgentConfig>>(
                 $"api/v1/projects/{Uri.EscapeDataString(projectId)}/agent-configs",
                 PwaJson.Options) ?? [];
         }
         catch (Exception exception)
         {
-            Error = FailureText.Describe(exception);
-            AgentConfigs = [];
+            error = FailureText.Describe(exception);
+        }
+
+        if (projectGeneration != _projectGeneration || loadGeneration != _agentConfigsLoadGeneration)
+        {
+            return;
+        }
+
+        AgentConfigs = configs;
+        AgentConfigsProjectId = projectId;
+        AgentConfigsError = error;
+        if (error is not null)
+        {
+            Error = error;
         }
 
         await NotifyAsync();
@@ -460,11 +514,12 @@ internal sealed class WorkspaceState : IAsyncDisposable
     /// </summary>
     public async Task<bool> SaveAgentConfigAsync(string projectId, AgentConfig config)
     {
-        if (string.IsNullOrWhiteSpace(config.Id))
+        if (!IsActiveProject(projectId) || string.IsNullOrWhiteSpace(config.Id))
         {
             return false;
         }
 
+        var generation = _projectGeneration;
         Error = null;
         try
         {
@@ -476,6 +531,11 @@ internal sealed class WorkspaceState : IAsyncDisposable
             {
                 var refusal = await response.Content.ReadFromJsonAsync<ErrorResponse>(
                     PwaJson.Options);
+                if (generation != _projectGeneration)
+                {
+                    return false;
+                }
+
                 Error = refusal?.Message ?? FailureText.Describe(
                     new HttpRequestException(response.ReasonPhrase));
                 await NotifyAsync();
@@ -484,6 +544,11 @@ internal sealed class WorkspaceState : IAsyncDisposable
 
             var effective = await response.Content.ReadFromJsonAsync<EffectiveAgentConfig>(
                 PwaJson.Options);
+            if (generation != _projectGeneration)
+            {
+                return true;
+            }
+
             if (effective is not null)
             {
                 AgentConfigs = AgentConfigs
@@ -498,10 +563,25 @@ internal sealed class WorkspaceState : IAsyncDisposable
         }
         catch (Exception exception)
         {
-            Error = FailureText.Describe(exception);
-            await NotifyAsync();
+            if (generation == _projectGeneration)
+            {
+                Error = FailureText.Describe(exception);
+                await NotifyAsync();
+            }
+
             return false;
         }
+    }
+
+    private bool IsActiveProject(string projectId) =>
+        string.Equals(Board?.Project.Id, projectId, StringComparison.Ordinal);
+
+    private long ResetProjectAgentConfigs()
+    {
+        AgentConfigs = [];
+        AgentConfigsProjectId = null;
+        AgentConfigsError = null;
+        return ++_projectGeneration;
     }
 
     /// <summary>Reads the installation-level effective agent configurations.</summary>
@@ -586,10 +666,16 @@ internal sealed class WorkspaceState : IAsyncDisposable
     /// <summary>Removes a project override, returning the instance to its installation configuration.</summary>
     public async Task<bool> DeleteProjectAgentConfigAsync(string projectId, string instanceId)
     {
+        if (!IsActiveProject(projectId))
+        {
+            return false;
+        }
+
+        var generation = _projectGeneration;
         var removed = await DeleteAgentConfigAsync(
             $"api/v1/projects/{Uri.EscapeDataString(projectId)}/agent-configs/" +
-            $"{Uri.EscapeDataString(instanceId)}");
-        if (removed)
+            $"{Uri.EscapeDataString(instanceId)}", generation);
+        if (removed && generation == _projectGeneration)
         {
             await LoadAgentConfigsAsync(projectId);
         }
@@ -601,37 +687,33 @@ internal sealed class WorkspaceState : IAsyncDisposable
     /// Deletes one stored agent-configuration layer. A layer that is already absent counts as done: the
     /// caller asked for inheritance, and there is nothing left to remove twice.
     /// </summary>
-    private async Task<bool> DeleteAgentConfigAsync(string url)
+    private async Task<bool> DeleteAgentConfigAsync(string url, long? projectGeneration = null)
     {
         Error = null;
+        string? failure = null;
         try
         {
             using var response = await _http.DeleteAsync(url);
-            if (response.StatusCode == HttpStatusCode.NotFound)
-            {
-                await NotifyAsync();
-                return true;
-            }
-
-            if (!response.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
             {
                 var refusal = await response.Content.ReadFromJsonAsync<ErrorResponse>(
                     PwaJson.Options);
-                Error = refusal?.Message ?? FailureText.Describe(
+                failure = refusal?.Message ?? FailureText.Describe(
                     new HttpRequestException(response.ReasonPhrase));
-                await NotifyAsync();
-                return false;
             }
-
-            await NotifyAsync();
-            return true;
         }
         catch (Exception exception)
         {
-            Error = FailureText.Describe(exception);
-            await NotifyAsync();
-            return false;
+            failure = FailureText.Describe(exception);
         }
+
+        if (projectGeneration is null || projectGeneration == _projectGeneration)
+        {
+            Error = failure;
+            await NotifyAsync();
+        }
+
+        return failure is null;
     }
 
     /// <summary>
