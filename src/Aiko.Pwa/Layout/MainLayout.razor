@@ -102,31 +102,32 @@
 
             <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall" Class="aiko-appbar__actions">
                 @* Quick search: a real filter over the open board. Enter opens the first match, a click
-                   opens the one under the pointer, and Ctrl+K reaches the field from anywhere. *@
-                <FlarePopover Open="@_searchOpen"
-                              OpenChanged="SetSearchOpen"
-                              Placement="Placement.BottomStart"
-                              MatchAnchorWidth="true"
-                              MaxHeight="20rem">
-                    <AnchorContent>
-                        <FlareTextField Class="aiko-search"
-                                        Size="FieldSize.Xs"
-                                        Placeholder="@Loc.Get("QuickSearchPlaceholder")"
-                                        AriaLabel="@Loc.Get("QuickSearchAriaLabel")"
-                                        Value="@_query"
-                                        ValueChanged="OnQueryChanged"
-                                        OnKeyDown="OnSearchKeyDown"
-                                        Clearable="true">
-                            <LeadingIcon>
-                                <FlareIconView Value="@MaterialDesign3Icons.Regular.Search" Color="FlareColor.OnSurfaceVariant2" />
-                            </LeadingIcon>
-                            <AdornmentEnd>
-                                @* A keycap is a hint, not a control: Flare has no keyboard-hint element. *@
-                                <span class="aiko-kbd">Ctrl+K</span>
-                            </AdornmentEnd>
-                        </FlareTextField>
-                    </AnchorContent>
-                    <ChildContent>
+                   opens the one under the pointer, and Ctrl+K reaches the field from anywhere. The results
+                   use FlarePopup rather than FlarePopover: a popover traps focus in its panel, which would
+                   take the caret out of the field after the first keystroke, while a suggestion list has to
+                   follow the typing. *@
+                <div class="aiko-search" @ref="_searchAnchor">
+                    <FlareTextField Size="FieldSize.Xs"
+                                    Placeholder="@Loc.Get("QuickSearchPlaceholder")"
+                                    AriaLabel="@Loc.Get("QuickSearchAriaLabel")"
+                                    Value="@_query"
+                                    ValueChanged="OnQueryChanged"
+                                    Immediate="true"
+                                    OnKeyDown="OnSearchKeyDown"
+                                    Clearable="true">
+                        <LeadingIcon>
+                            <FlareIconView Value="@MaterialDesign3Icons.Regular.Search" Color="FlareColor.OnSurfaceVariant2" />
+                        </LeadingIcon>
+                        <AdornmentEnd>
+                            @* A keycap is a hint, not a control: Flare has no keyboard-hint element. *@
+                            <span class="aiko-kbd">Ctrl+K</span>
+                        </AdornmentEnd>
+                    </FlareTextField>
+                    <FlarePopup Open="@_searchOpen"
+                                Anchor="_searchAnchor"
+                                DismissRoot="_searchAnchor"
+                                OnDismiss="CloseSearch"
+                                Class="flare-listbox">
                         @if (QuickMatches.Count == 0)
                         {
                             <FlareText Element="span" Typo="TypographyScale.BodySmall" Color="FlareColor.OnSurfaceVariant2">
@@ -154,8 +155,8 @@
                                 </button>
                             }
                         }
-                    </ChildContent>
-                </FlarePopover>
+                    </FlarePopup>
+                </div>
 
                 @if (State.SelectedProjectId is not null)
                 {
@@ -413,6 +414,7 @@
     private bool _projectMenuOpen;
     private bool _searchOpen;
     private string? _query;
+    private ElementReference _searchAnchor;
 
     /// <summary>Where the product lives. One constant, so the bar and a future About screen agree.</summary>
     private const string GitHubUrl = "https://github.com/jrfrigat/Aiko";
@@ -587,13 +589,11 @@
         _searchOpen = !string.IsNullOrWhiteSpace(value);
     }
 
-    private void SetSearchOpen(bool open)
+    /// <summary>Closes the suggestions and forgets the query, on Escape or on a click outside the field.</summary>
+    private void CloseSearch()
     {
-        _searchOpen = open;
-        if (!open)
-        {
-            _query = null;
-        }
+        _searchOpen = false;
+        _query = null;
     }
 
     /// <summary>Enter opens the first match; the arrow keys stay with the field.</summary>
