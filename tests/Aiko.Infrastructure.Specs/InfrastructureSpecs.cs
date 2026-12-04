@@ -4333,6 +4333,11 @@ public class InfrastructureSpecs
     {
         for (var attempt = 0; ; attempt++)
         {
+            if (!Directory.Exists(path))
+            {
+                return;
+            }
+
             try
             {
                 Directory.Delete(path, true);
