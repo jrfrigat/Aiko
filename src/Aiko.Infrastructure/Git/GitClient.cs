@@ -166,6 +166,40 @@ public sealed class GitClient : IGitClient
         return new GitCardDiff(true, null, ReadPatch(patch.StandardOutput, ReadNumstat(counts.StandardOutput)));
     }
 
+    /// <inheritdoc />
+    public async ValueTask<string?> AddWorktreeAsync(
+        string directory,
+        string worktreePath,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(worktreePath);
+        var status = await StatusAsync(directory, cancellationToken);
+        if (!status.Available)
+        {
+            return status.Failure ?? ClientUnavailable;
+        }
+
+        if (!status.IsRepository)
+        {
+            return status.Failure ?? NotARepository;
+        }
+
+        var full = Path.GetFullPath(worktreePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        var add = await RunAsync(
+            status.RepositoryRoot!,
+            ["worktree", "add", "--detach", full, "HEAD"],
+            cancellationToken);
+        if (add.Succeeded)
+        {
+            return null;
+        }
+
+        return string.IsNullOrWhiteSpace(add.StandardError)
+            ? "git worktree add failed."
+            : add.StandardError.Trim();
+    }
+
     /// <summary>The added and removed counts per path, as <c>--numstat</c> prints them.</summary>
     private static IReadOnlyDictionary<string, (int Added, int Removed)> ReadNumstat(string output)
     {

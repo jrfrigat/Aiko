@@ -24,7 +24,8 @@ public sealed class SqliteExecutionCoordinator(
     AikoDatabase database,
     IAppSettingsService? settings = null,
     IAikoEventPublisher? events = null,
-    IProjectDefinitionStore? definitions = null) : IExecutionCoordinator
+    IProjectDefinitionStore? definitions = null,
+    IWorkspaceStrategy? workspaceStrategy = null) : IExecutionCoordinator
 {
     /// <summary>
     /// Reference-counted per-card and per-execution locks bound to this instance's
@@ -260,6 +261,32 @@ public sealed class SqliteExecutionCoordinator(
                 }
             }
 
+            // The workspace is prepared before the card moves: a worktree that cannot be created must not
+            // leave the card standing in a stage whose run never existed.
+            var executionId = Guid.CreateVersion7().ToString("N");
+            var workspaceMode = effectiveSettings.WorkspaceMode;
+            WorkspacePreparation workspace;
+            if (workspaceStrategy is null)
+            {
+                if (workspaceMode is not WorkspaceMode.Shared)
+                {
+                    throw new InvalidOperationException(
+                        "This host cannot create a separate worktree, so the run cannot start in worktree " +
+                        "mode. Run it in the shared checkout or configure the daemon that owns the worktrees.");
+                }
+
+                workspace = new WorkspacePreparation(project.RootPath, WorkspaceMode.Shared);
+            }
+            else
+            {
+                workspace = await workspaceStrategy.PrepareAsync(
+                    project.Id,
+                    project.RootPath,
+                    executionId,
+                    workspaceMode,
+                    cancellationToken);
+            }
+
             if (!StringComparer.Ordinal.Equals(sourceCard.StageId, stageId))
             {
                 sourceCard = sourceCard with
@@ -272,11 +299,11 @@ public sealed class SqliteExecutionCoordinator(
 
             var now = DateTimeOffset.UtcNow;
             var execution = new StageExecution(
-                Guid.CreateVersion7().ToString("N"),
+                executionId,
                 card,
                 stageId,
-                WorkspaceMode.Shared,
-                project.RootPath,
+                workspace.Mode,
+                workspace.Path,
                 sourceCard.DeclaredScopeFiles,
                 sourceCard.ActualChangedFiles,
                 [

@@ -835,7 +835,10 @@
     <value>Общий checkout (shared)</value>
   </data>
   <data name="WorktreeOption" xml:space="preserve">
-    <value>Отдельный worktree (скоро)</value>
+    <value>Отдельный git worktree</value>
+  </data>
+  <data name="WorkspaceModeHint" xml:space="preserve">
+    <value>Worktree — отдельный checkout, поэтому параллельные запуски не смешивают изменения.</value>
   </data>
   <data name="MaxRunsLabel" xml:space="preserve">
     <value>Одновременных запусков (1 и больше)</value>

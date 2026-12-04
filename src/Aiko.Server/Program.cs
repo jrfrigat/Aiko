@@ -128,6 +128,7 @@ builder.Services.AddSingleton<AikoEventBroadcaster>();
 builder.Services.AddSingleton<IAikoEventPublisher, SqliteAikoEventPublisher>();
 builder.Services.AddSingleton<IAikoEventStore, SqliteAikoEventStore>();
 builder.Services.AddSingleton<EventJournalRetention>();
+builder.Services.AddSingleton<IWorkspaceStrategy, WorkspaceStrategy>();
 builder.Services.AddSingleton<IExecutionCoordinator, SqliteExecutionCoordinator>();
 builder.Services.AddSingleton<IExecutionLogStore, SqliteExecutionLogStore>();
 builder.Services.AddSingleton<AgentLaunchRegistry>();

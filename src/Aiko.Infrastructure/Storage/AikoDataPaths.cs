@@ -61,6 +61,18 @@ public sealed record AikoDataPaths(string DatabasePath)
     /// </remarks>
     public string IdempotencyRoot => Path.Combine(DataDirectory, "idempotency");
 
+    /// <summary>
+    /// Root of the separate checkouts a worktree run works in. Installation data rather than project data:
+    /// a worktree belongs to the daemon's run, and the project's own directory stays the user's.
+    /// </summary>
+    public string WorktreesRoot => Path.Combine(DataDirectory, "worktrees");
+
+    /// <summary>Checkout of one stage execution in worktree mode.</summary>
+    /// <param name="projectId">Project the execution belongs to.</param>
+    /// <param name="executionId">Execution identifier.</param>
+    public string WorktreeDirectory(string projectId, string executionId) =>
+        Path.Combine(WorktreesRoot, projectId, executionId);
+
     /// <summary>Directory the daemon's own data lives in.</summary>
     private string DataDirectory =>
         Path.GetDirectoryName(DatabasePath)

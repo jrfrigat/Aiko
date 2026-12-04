@@ -210,12 +210,14 @@ else
 
                         <div class="aiko-tiles">
                             <FlareStack Class="aiko-tile" Gap="FlareSpacing.XXSmall">
-                                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Weight="FontWeight.SemiBold">
-                                    @Loc.Get("Workspace")
-                                </FlareText>
-                                <span class="aiko-value">@Loc.Get("WorkspaceOption")</span>
+                                <AikoSelectField Label="@Loc.Get("Workspace")"
+                                                 Value="@_workspaceMode.ToString()"
+                                                 ValueChanged="OnWorkspaceModeChanged">
+                                    <option value="Shared">@Loc.Get("WorkspaceOption")</option>
+                                    <option value="Worktree">@Loc.Get("WorktreeOption")</option>
+                                </AikoSelectField>
                                 <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                                    @Loc.Get("WorktreeOption")
+                                    @Loc.Get("WorkspaceModeHint")
                                 </FlareText>
                             </FlareStack>
 
@@ -1239,6 +1241,14 @@ else
     /// </summary>
     private void OnLaunchModeChanged(string? value) =>
         _launchMode = Enum.TryParse<AgentLaunchMode>(value, out var mode) ? mode : null;
+
+    private void OnWorkspaceModeChanged(string? value)
+    {
+        if (Enum.TryParse<WorkspaceMode>(value, out var mode))
+        {
+            _workspaceMode = mode;
+        }
+    }
 
     private async Task SaveAsync()
     {

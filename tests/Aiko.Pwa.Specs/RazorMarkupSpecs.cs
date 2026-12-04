@@ -433,6 +433,8 @@ public sealed class RazorMarkupSpecs
 
         Assert.Contains("_launchMode", settings, StringComparison.Ordinal);
         Assert.Contains("new LaunchSettings(launchMode)", settings, StringComparison.Ordinal);
+        Assert.Contains("OnWorkspaceModeChanged", settings, StringComparison.Ordinal);
+        Assert.Contains("value=\"Worktree\"", settings, StringComparison.Ordinal);
         Assert.Contains("stage.AgentLaunchMode", workflow, StringComparison.Ordinal);
         Assert.Contains("ParseLaunchMode", workflow, StringComparison.Ordinal);
         Assert.Contains("api/v1/settings/user", daemon, StringComparison.Ordinal);
@@ -448,7 +450,7 @@ public sealed class RazorMarkupSpecs
                      {
                          "LaunchMode", "LaunchModeHint", "LaunchModeInherit", "LaunchModeManual",
                          "LaunchModeManualConfirm", "LaunchModeAutomatic", "SaveLaunchMode",
-                         "AgentEnabled", "AgentPriority"
+                         "AgentEnabled", "AgentPriority", "WorkspaceModeHint", "WorktreeOption"
                      })
             {
                 Assert.Contains($"name=\"{key}\"", resx, StringComparison.Ordinal);

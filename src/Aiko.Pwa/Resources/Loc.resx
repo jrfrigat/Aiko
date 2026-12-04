@@ -835,7 +835,10 @@
     <value>Shared checkout</value>
   </data>
   <data name="WorktreeOption" xml:space="preserve">
-    <value>Separate worktree (soon)</value>
+    <value>Separate git worktree</value>
+  </data>
+  <data name="WorkspaceModeHint" xml:space="preserve">
+    <value>A worktree is a checkout of its own, so parallel runs do not mix their changes.</value>
   </data>
   <data name="MaxRunsLabel" xml:space="preserve">
     <value>Concurrent runs (1 or more)</value>

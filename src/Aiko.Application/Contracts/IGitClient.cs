@@ -109,4 +109,16 @@ public interface IGitClient
         string directory,
         IReadOnlyList<string> paths,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds a detached worktree at <paramref name="worktreePath"/> from the repository's HEAD.
+    /// </summary>
+    /// <param name="directory">Any directory inside the repository.</param>
+    /// <param name="worktreePath">Full path the new checkout is created at.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Null when the worktree was created, or git's own reason when it was not.</returns>
+    ValueTask<string?> AddWorktreeAsync(
+        string directory,
+        string worktreePath,
+        CancellationToken cancellationToken);
 }
