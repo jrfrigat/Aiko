@@ -5,11 +5,7 @@
 <div class="aiko-field @Class">
     @if (Label is { Length: > 0 } label)
     {
-        @* The control is a Flare component, and an id cannot be pushed into it from here, so the label is not
-           a `for` target: what names the control is the label's own text, handed over as AriaLabel below.
-           A `for` pointing at the wrapper would associate the label with a plain div, which no assistive
-           technology reads as a name at all. *@
-        <label class="aiko-field__label">@label</label>
+        <span id="@_labelId" class="aiko-field__label">@label</span>
     }
     @* ChildContent travels as a parameter, not as child markup. Blazor compiles markup children into a
        fragment even when they render nothing, and FlareSelect prefers that fragment over Items - so an
@@ -19,8 +15,7 @@
     <FlareSelect TValue="string"
                  Value="@Value"
                  ValueChanged="OnValueChanged"
-                 ComponentCssClass="@($"aiko-field__select{(ErrorText is { Length: > 0 } ? " aiko-field__select--error" : string.Empty)}")"
-                 AriaLabel="@(AriaLabel ?? Label)"
+                 Class="@($"aiko-field__select{(ErrorText is { Length: > 0 } ? " aiko-field__select--error" : string.Empty)}")"
                  Disabled="@Disabled"
                  Items="@Items"
                  ItemLabel="@ItemLabel"
@@ -28,7 +23,7 @@
                  SelectedTemplate="@SelectedTemplate"
                  ChildContent="@ChildContent"
                  NullOption="@NullOption"
-                 InputAttributes="@DescriptionAttributes" />
+                 InputAttributes="@ControlAttributes" />
     @if (ErrorText is { Length: > 0 } error)
     {
         <span id="@_descriptionId" class="aiko-field__error" role="alert">@error</span>
@@ -40,25 +35,28 @@
 </div>
 
 @code {
+    private readonly string _labelId = $"aiko-select-label-{Guid.NewGuid():N}";
     private readonly string _descriptionId = $"aiko-select-description-{Guid.NewGuid():N}";
 
-    /// <summary>
-    /// The hint or error, attached to the control FlareSelect draws rather than to its wrapper: the
-    /// documentation of <c>InputAttributes</c> puts extra <c>aria-*</c> on the element a person interacts with.
-    /// </summary>
-    private IReadOnlyDictionary<string, object>? DescriptionAttributes
+    private IReadOnlyDictionary<string, object> ControlAttributes
     {
         get
         {
-            if (ErrorText is not { Length: > 0 } && Hint is not { Length: > 0 })
+            var attributes = new Dictionary<string, object>(StringComparer.Ordinal);
+            if (!string.IsNullOrWhiteSpace(AriaLabel))
             {
-                return null;
+                attributes["aria-label"] = AriaLabel;
+            }
+            else if (!string.IsNullOrWhiteSpace(Label))
+            {
+                attributes["aria-labelledby"] = _labelId;
             }
 
-            var attributes = new Dictionary<string, object>(StringComparer.Ordinal)
+            if (ErrorText is { Length: > 0 } || Hint is { Length: > 0 })
             {
-                ["aria-describedby"] = _descriptionId
-            };
+                attributes["aria-describedby"] = _descriptionId;
+            }
+
             if (ErrorText is { Length: > 0 })
             {
                 attributes["aria-invalid"] = "true";

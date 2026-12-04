@@ -16,14 +16,11 @@ public sealed class FieldAccessibilitySpecs
     {
         var select = Read("src", "Aiko.Pwa", "Pages", "AikoSelectField.razor");
 
-        // The control is Flare's, so the field hands it the label's text as the accessible name; a caller's
-        // own AriaLabel still wins.
-        Assert.Contains("AriaLabel=\"@(AriaLabel ?? Label)\"", select, StringComparison.Ordinal);
-
-        // And the label is not a `for` target pointing at the wrapper: that would name a plain div, which no
-        // assistive technology reads as a name.
+        Assert.Contains("attributes[\"aria-label\"] = AriaLabel", select, StringComparison.Ordinal);
+        Assert.Contains("attributes[\"aria-labelledby\"] = _labelId", select, StringComparison.Ordinal);
+        Assert.DoesNotContain("AriaLabel=\"@", select, StringComparison.Ordinal);
         Assert.DoesNotContain("for=\"@_id\"", select, StringComparison.Ordinal);
-        Assert.Contains("<label class=\"aiko-field__label\">@label</label>", select, StringComparison.Ordinal);
+        Assert.Contains("<span id=\"@_labelId\" class=\"aiko-field__label\">@label</span>", select, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -65,7 +62,7 @@ public sealed class FieldAccessibilitySpecs
 
         // FlareSelect draws the focusable control, so the field hands the extra aria-* to the component's
         // InputAttributes - documented as attributes for the inner control, not the wrapper.
-        Assert.Contains("InputAttributes=\"@DescriptionAttributes\"", select, StringComparison.Ordinal);
+        Assert.Contains("InputAttributes=\"@ControlAttributes\"", select, StringComparison.Ordinal);
         Assert.Contains("[\"aria-describedby\"] = _descriptionId", select, StringComparison.Ordinal);
         Assert.Contains("[\"aria-invalid\"] = \"true\"", select, StringComparison.Ordinal);
         Assert.Contains("id=\"@_descriptionId\"", select, StringComparison.Ordinal);
