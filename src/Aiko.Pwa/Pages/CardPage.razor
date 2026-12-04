@@ -57,7 +57,7 @@ else
                do about where it stands in its pipeline. Moving a card is not the board's drag alone - a card
                read on its own page is moved from here - and "forward" says why it is refused instead of
                leaving a disabled button looking broken. The board stays free: the drag is untouched. *@
-            <FlareStack Gap="FlareSpacing.XXSmall" Align="FlareAlignItems.End">
+            <FlareStack Gap="FlareSpacing.XXSmall" Align="FlareAlignItems.End" Class="aiko-card-actions">
                 <FlareButtonGroup Connected="true">
                     <FlareButton Variant="ButtonVariant.Tonal"
                                  Size="ButtonSize.Sm"
@@ -168,7 +168,7 @@ else
                 </FlareStack>
 
                 @* The quick counters: the same facts the board card shows, in the design's recessed strip. *@
-                <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Class="aiko-banner__counters">
+                <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Wrap="true" Class="aiko-banner__counters">
                     @foreach (var counter in Counters)
                     {
                         var item = counter;

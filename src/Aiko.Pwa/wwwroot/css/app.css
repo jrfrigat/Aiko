@@ -1050,6 +1050,29 @@ html.flare-mode-dark .splash-mark i {
     }
 }
 
+/* The card's three actions are one connected row, and the Russian labels make that row wider than a
+   phone: on a narrow screen they stack full width so every action stays visible and tappable. */
+@media (max-width: 30rem) {
+    .aiko-card-actions.flare-stack {
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .aiko-card-actions .flare-btn-group {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        gap: 0.25rem;
+        overflow-x: visible;
+    }
+
+    .aiko-card-actions .flare-btn-group > .flare-btn {
+        width: 100%;
+        margin-inline-start: 0;
+        border-radius: var(--flare-btn-group-connected-outer-radius);
+    }
+}
+
 /* The card's files: the tree on the left and the selected file beside it. On a narrow screen the tree
    stacks above the editor, and the tree keeps its own scroll so a long folder list never pushes the
    file out of reach. */
