@@ -1065,7 +1065,7 @@ internal sealed class CardTools(
     {
         IReadOnlyList<EffectiveAgentConfig> preferred = mode is AgentLaunchMode.Manual
             ? candidates
-            : [.. candidates.Where(candidate => candidate.CanLaunchAcp)];
+            : [.. candidates.Where(candidate => candidate.CanLaunch)];
         return (preferred.Count > 0 ? preferred : candidates)
             .OrderByDescending(candidate => candidate.Priority)
             .ThenBy(candidate => candidate.Id, StringComparer.OrdinalIgnoreCase)

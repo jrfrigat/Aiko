@@ -2,8 +2,10 @@
   <ItemGroup>
     <ProjectReference Include="../Aiko.Application/Aiko.Application.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
-    <PackageReference Include="Capastrum.Acp" Version="1.0.0" Condition="'$(UseLocalCapastrum)' != 'true'" />
+    <PackageReference Include="Capastrum.Acp" Version="2.0.0" Condition="'$(UseLocalCapastrum)' != 'true'" />
+    <PackageReference Include="Capastrum.Acp.ClaudeCode" Version="2.0.0" Condition="'$(UseLocalCapastrum)' != 'true'" />
     <ProjectReference Include="$(CapastrumRoot)/src/Capastrum.Acp/Capastrum.Acp.csproj" Condition="'$(UseLocalCapastrum)' == 'true'" />
+    <ProjectReference Include="$(CapastrumRoot)/src/Capastrum.Acp.ClaudeCode/Capastrum.Acp.ClaudeCode.csproj" Condition="'$(UseLocalCapastrum)' == 'true'" />
     <!-- The project's first native dependency, and it is deliberate: an embedding model is an ONNX graph, so
          semantic search cannot be built without a runtime for one. It is brought in only here - the module
          stays off by default and nothing else links against it. -->

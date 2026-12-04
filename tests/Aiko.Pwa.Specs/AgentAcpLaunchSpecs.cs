@@ -1,4 +1,5 @@
 using Aiko.Application.Agents;
+using Aiko.Domain.Execution;
 using Xunit;
 
 namespace Aiko.Pwa.Specs;
@@ -35,7 +36,11 @@ public sealed class AgentAcpLaunchSpecs
         Assert.Equal(
             AgentAcpLaunchMode.Command,
             AgentAcpLaunch.ModeOf(new AgentAcpConfig(Executable: "my-agent", Args: ["--acp"])));
-        Assert.Equal(AgentAcpLaunchMode.Command, AgentAcpLaunch.ModeOf(null));
+        // A configuration without a launcher can only mean the native action; the old bridge needed a path.
+        Assert.Equal(AgentAcpLaunchMode.Native, AgentAcpLaunch.ModeOf(null));
+        Assert.Equal(
+            AgentAcpLaunchMode.Native,
+            AgentAcpLaunch.ModeOf(new AgentAcpConfig(Executable: "  ")));
     }
 
     [Fact]
@@ -61,12 +66,13 @@ public sealed class AgentAcpLaunchSpecs
         Assert.Equal("my-agent", command.Executable);
         Assert.Equal(["--acp", "--verbose"], command.Args);
 
+        // The native action runs the claude CLI itself: a bridge path left from the old mode is dropped.
         var native = AgentAcpLaunch.Resolve(
             AgentAcpLaunchMode.Native,
             @"C:\tools\ClaudeCodeAgentSample.exe",
-            [],
+            ["--model", "fast"],
             null);
-        Assert.Equal(@"C:\tools\ClaudeCodeAgentSample.exe", native.Executable);
+        Assert.Equal(string.Empty, native.Executable);
         Assert.Empty(native.Args);
 
         var npx = AgentAcpLaunch.Resolve(AgentAcpLaunchMode.Npx, "ignored", ["stale"], null);
@@ -137,16 +143,77 @@ public sealed class AgentAcpLaunchSpecs
     }
 
     [Fact]
-    public void The_editor_offers_all_three_launch_modes()
+    public void Only_npx_and_native_are_offered_and_native_has_no_executable()
     {
         var page = Read("src", "Aiko.Pwa", "Pages", "AgentInstances.razor");
 
-        Assert.Contains("<option value=\"Command\">", page, StringComparison.Ordinal);
-        Assert.Contains("<option value=\"Native\">", page, StringComparison.Ordinal);
         Assert.Contains("<option value=\"Npx\">", page, StringComparison.Ordinal);
+        Assert.Contains("<option value=\"Native\">", page, StringComparison.Ordinal);
+        Assert.Contains(
+            "@if (editor.LaunchMode == AgentAcpLaunchMode.Command)",
+            page,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "AgentAcpLaunch.RequiresExecutable(editor.LaunchMode)",
+            page,
+            StringComparison.Ordinal);
         Assert.Contains("AgentAcpPackage", page, StringComparison.Ordinal);
-        Assert.Contains("AgentAcpArguments", page, StringComparison.Ordinal);
+        Assert.Contains("AgentAcpNativeProbeMissing", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("AgentAcpNativeExecutable", page, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(AgentAcpLaunchMode.Command, true)]
+    [InlineData(AgentAcpLaunchMode.Native, false)]
+    [InlineData(AgentAcpLaunchMode.Npx, false)]
+    public void Only_the_command_mode_asks_for_an_executable(
+        AgentAcpLaunchMode mode,
+        bool expected)
+    {
+        Assert.Equal(expected, AgentAcpLaunch.RequiresExecutable(mode));
+    }
+
+    [Fact]
+    public void A_native_instance_is_launchable_without_an_executable()
+    {
+        var native = Config(
+            "claude-code-deepseek",
+            "claude-code",
+            new AgentAcpConfig(Mode: AgentAcpLaunchMode.Native));
+
+        Assert.True(native.CanLaunch);
+        Assert.False(
+            Config("other", "codex", new AgentAcpConfig(Mode: AgentAcpLaunchMode.Native)).CanLaunch);
+
+        var npm = Config(
+            "claude-deepseek",
+            "claude-code",
+            new AgentAcpConfig(Executable: "npx", Mode: AgentAcpLaunchMode.Npx));
+        Assert.True(npm.CanLaunch);
+        var command = Config(
+            "claude-bridge",
+            "claude-code",
+            new AgentAcpConfig(Executable: "bridge", Mode: AgentAcpLaunchMode.Command));
+        Assert.True(command.CanLaunch);
+    }
+
+    private static EffectiveAgentConfig Config(
+        string id,
+        string adapterId,
+        AgentAcpConfig acp) =>
+        new(
+            Id: id,
+            Enabled: true,
+            Transport: AgentTransport.Acp,
+            Fallback: AgentTransport.Command,
+            Priority: 0,
+            Capabilities: AgentCapabilityProfile.Default,
+            Acp: acp,
+            Sdk: null,
+            CommandClaim: true,
+            SupportedTransports: [AgentTransport.Command, AgentTransport.Acp],
+            Sources: new Dictionary<string, AgentConfigSource>(),
+            AdapterId: adapterId);
 
     private static string Read(params string[] segments) =>
         File.ReadAllText(Path.Combine([FindRepositoryRoot(), .. segments]))

@@ -122,6 +122,7 @@ Relay-поверхность после блока — планируемая и
 | Операция | Методы | Класс | Объект | Отказ |
 | --- | --- | --- | --- | --- |
 | `/api/v1/agents` | GET | `local-only` | локальное обнаружение адаптеров | 403 в team-режиме |
+| `/api/v1/agents/claude-code/launch-probe` | GET | `local-only` | локальная проверка CLI Claude Code | 403 в team-режиме |
 | `/api/v1/agents/{}/installation` | POST, DELETE | `instance-admin` | установка на хосте | 401/403 |
 | `/api/v1/agent-configs` | GET | `local-only` | локальные конфиги агентов | 403 в team-режиме |
 | `/api/v1/agent-configs/{}` | PUT | `local-only` | локальный конфиг агента | 403 в team-режиме |

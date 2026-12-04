@@ -1119,8 +1119,17 @@
   <data name="AgentAcpLaunchNpx" xml:space="preserve">
     <value>npx</value>
   </data>
-  <data name="AgentAcpNativeExecutable" xml:space="preserve">
-    <value>Native ACP executable</value>
+  <data name="AgentAcpNativeHint" xml:space="preserve">
+    <value>Native runs Claude Code directly through Capastrum. The claude CLI must be installed and on PATH; no bridge executable is used.</value>
+  </data>
+  <data name="AgentAcpNativeProbeChecking" xml:space="preserve">
+    <value>Checking the claude CLI…</value>
+  </data>
+  <data name="AgentAcpNativeProbeFound" xml:space="preserve">
+    <value>claude found: {0}</value>
+  </data>
+  <data name="AgentAcpNativeProbeMissing" xml:space="preserve">
+    <value>claude is not available: {0}</value>
   </data>
   <data name="AgentAcpPackage" xml:space="preserve">
     <value>npm package</value>

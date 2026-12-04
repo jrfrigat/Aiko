@@ -34,6 +34,28 @@ public class AgentConfigApiSpecs(AikoServerFixture fixture) : IClassFixture<Aiko
     }
 
     [Fact]
+    public async Task The_native_launch_probe_answers_for_the_claude_cli()
+    {
+        var (http, _, _) = await NewProjectAsync();
+        using var owned = http;
+
+        using var response = await http.GetAsync("/api/v1/agents/claude-code/launch-probe");
+        response.EnsureSuccessStatusCode();
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var probe = document.RootElement;
+
+        Assert.Equal("claude", probe.GetProperty("executable").GetString());
+        if (probe.GetProperty("available").GetBoolean())
+        {
+            Assert.False(string.IsNullOrWhiteSpace(probe.GetProperty("version").GetString()));
+        }
+        else
+        {
+            Assert.False(string.IsNullOrWhiteSpace(probe.GetProperty("error").GetString()));
+        }
+    }
+
+    [Fact]
     public async Task The_project_list_returns_the_default_and_extra_instances()
     {
         var (http, projectId, _) = await NewProjectAsync();

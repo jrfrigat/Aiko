@@ -122,6 +122,7 @@ sync with the code. The relay surface after the block is planned and is not chec
 | Operation | Methods | Class | Object | Refusal |
 | --- | --- | --- | --- | --- |
 | `/api/v1/agents` | GET | `local-only` | local adapter discovery | 403 in team mode |
+| `/api/v1/agents/claude-code/launch-probe` | GET | `local-only` | local Claude Code CLI check | 403 in team mode |
 | `/api/v1/agents/{}/installation` | POST, DELETE | `instance-admin` | host installation | 401/403 |
 | `/api/v1/agent-configs` | GET | `local-only` | local agent configs | 403 in team mode |
 | `/api/v1/agent-configs/{}` | PUT | `local-only` | local agent config | 403 in team mode |

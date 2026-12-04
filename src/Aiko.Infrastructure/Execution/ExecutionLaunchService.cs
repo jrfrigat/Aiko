@@ -66,11 +66,11 @@ public sealed class ExecutionLaunchService(
             agentAdapterId,
             agentInstanceId,
             cancellationToken);
-        if (mode is not AgentLaunchMode.Manual && (agent is null || !agent.CanLaunchAcp))
+        if (mode is not AgentLaunchMode.Manual && (agent is null || !agent.CanLaunch))
         {
             throw new InvalidOperationException(
-                $"Agent '{agentAdapterId}' cannot be started directly: choose an ACP instance with an " +
-                "executable, or set the launch mode to manual.");
+                $"Agent '{agentAdapterId}' cannot be started directly: choose an instance with an Npx or " +
+                "Native launch, or set the launch mode to manual.");
         }
 
         var adapterId = agent?.AdapterId ?? agent?.Id ?? agentAdapterId;
@@ -121,11 +121,11 @@ public sealed class ExecutionLaunchService(
             attempt.AgentAdapterId,
             attempt.AgentInstanceId,
             cancellationToken);
-        if (agent is null || !agent.CanLaunchAcp)
+        if (agent is null || !agent.CanLaunch)
         {
             throw new InvalidOperationException(
-                $"Agent '{attempt.AgentAdapterId}' cannot be started directly: choose an ACP instance with " +
-                "an executable.");
+                $"Agent '{attempt.AgentAdapterId}' cannot be started directly: choose an instance with an " +
+                "Npx or Native launch.");
         }
 
         if (execution.State is StageExecutionState.WaitingForUser or
@@ -170,7 +170,7 @@ public sealed class ExecutionLaunchService(
                 sourceCard.WorkflowId,
                 resumed.StageId,
                 cancellationToken);
-        if (mode is not AgentLaunchMode.Manual && agent is not null && agent.CanLaunchAcp)
+        if (mode is not AgentLaunchMode.Manual && agent is not null && agent.CanLaunch)
         {
             return await StartRunnerAsync(resumed, agent, cancellationToken);
         }
@@ -350,7 +350,7 @@ public sealed class ExecutionLaunchService(
 
         var candidates = await agents.ListEffectiveAsync(execution.Card.ProjectId, cancellationToken);
         return candidates
-            .Where(candidate => candidate.Enabled && candidate.CanLaunchAcp)
+            .Where(candidate => candidate.Enabled && candidate.CanLaunch)
             .Where(candidate => stage?.Allows(candidate.AdapterId ?? candidate.Id) ?? true)
             .Where(candidate => !attempted.Contains(candidate.Id))
             .OrderByDescending(candidate => candidate.Priority)

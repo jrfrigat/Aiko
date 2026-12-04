@@ -140,6 +140,7 @@ namespace Aiko.Server.Contracts;
 [JsonSerializable(typeof(IReadOnlyList<StageExecution>))]
 [JsonSerializable(typeof(AgentAdapterOption))]
 [JsonSerializable(typeof(IReadOnlyList<AgentAdapterOption>))]
+[JsonSerializable(typeof(AgentLaunchProbe))]
 [JsonSerializable(typeof(AgentUserScope))]
 [JsonSerializable(typeof(AgentProjectConnection))]
 [JsonSerializable(typeof(IReadOnlyList<AgentProjectConnection>))]

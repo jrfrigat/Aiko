@@ -476,12 +476,15 @@ spaces are ignored, and names that differ only in case count as the same.
   the fallback.
 - `acp` - Aiko starts the agent over the Agent Client Protocol. It opens a session, passes Aiko's MCP endpoint
   and a short-lived scoped token, sends the stage instruction, streams the agent's updates and cancels the
-  session if the command is withdrawn. Claude Code uses `npx -y @zed-industries/claude-code-acp`; DeepSeek
-  Harness exposes an ACP profile. The launcher is chosen in the agent settings: a command with its
-  arguments, a native ACP bridge executable, or the npm adapter started through `npx`. The instance's
+  session if the command is withdrawn. Claude Code has two launches. **Native** is the Capastrum Claude
+  Code action: Aiko starts the `claude` CLI directly, with no ACP client and no bridge executable, and
+  hands it the prompt, workspace, environment and Aiko MCP server. **npx** starts the external adapter
+  `@zed-industries/claude-code-acp` over ACP; DeepSeek Harness exposes an ACP profile. The instance's
   environment reaches the launched process, which is how the same Claude Code runs against a different
-  endpoint or model. ACP permission requests are decided by Aiko: work inside the project root is allowed,
-  a path that leaves it is denied.
+  endpoint or model. A configuration saved with a custom command keeps running over ACP, but the editor
+  offers only Npx and Native. Permission requests are decided by Aiko: work inside the project root is
+  allowed, a path that leaves it is denied. The editor checks the `claude` CLI when Native is chosen and
+  shows whether it was found.
 - `sdk` - the same delivery through a registered SDK adapter. No adapter ships yet: Claude Agent SDK and dsh
   SDK are not .NET packages, so ACP is the supported path for both. The contract is ready for the first
   adapter.
@@ -497,10 +500,10 @@ sessions are marked lost and the command stays taken; Aiko does not retry automa
 not worked twice.
 
 Current limits: permission decisions confine work to the workspace root - the card's declared scope is not
-parsed exactly; the agent settings screen edits the display name, the transport, the ACP launch mode (a
-command, a native bridge or npx), its executable or package, arguments and environment, while timeouts and
-SDK settings stay read-only; Aiko does not push and never commits on its own; a command-only agent is never
-started by Aiko and stays in the queue.
+parsed exactly; the agent settings screen edits the display name, the transport, the launch (Native or
+npx; a saved custom command stays visible until it is changed), the npm package or command arguments and
+the environment, while timeouts and SDK settings stay read-only; Aiko does not push and never commits on
+its own; a command-only agent is never started by Aiko and stays in the queue.
 
 ### Agent screens
 

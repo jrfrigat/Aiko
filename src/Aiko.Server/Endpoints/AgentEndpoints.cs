@@ -1,5 +1,6 @@
 using Aiko.Application.Agents;
 using Aiko.Application.Contracts;
+using Aiko.Infrastructure.Agents;
 using Aiko.Server.Contracts;
 using Aiko.Server.Security;
 
@@ -19,6 +20,21 @@ internal static class AgentEndpoints
             "/api/v1/agents",
             async (IUnifiedAgentInstaller installer, CancellationToken cancellationToken) =>
                 TypedResults.Ok(await installer.DiscoverAsync(cancellationToken)));
+        // The native launch runs the Claude Code CLI itself, so the settings screen asks whether it is
+        // there before a person saves the mode. A probe that fails is an answer, not an HTTP failure.
+        app.MapGet(
+            "/api/v1/agents/claude-code/launch-probe",
+            async (IClaudeCodeAction action, CancellationToken cancellationToken) =>
+            {
+                var availability = await action.ProbeAsync(
+                    AgentAcpLaunch.NativeExecutable,
+                    cancellationToken);
+                return TypedResults.Ok(new AgentLaunchProbe(
+                    availability.Executable,
+                    availability.Available,
+                    availability.Version,
+                    availability.Error));
+            });
         // Daemon-level (user-scope) connection: the global /aiko-* skills and commands Aiko writes into the
         // user's home. Project-scoped connection stays under /api/v1/projects/{projectId}/installation,
         // because there the MCP entry is per project.

@@ -36,6 +36,7 @@ else
                     Save="config => State.SaveAgentConfigAsync(board.Project.Id, config)"
                     Remove="instanceId => State.DeleteProjectAgentConfigAsync(board.Project.Id, instanceId)"
                     Reload="() => State.LoadAgentConfigsAsync(board.Project.Id)"
+                    Probe="State.ProbeClaudeCodeAsync"
                     Title="@Loc.Get("AgentInstancesTitle")"
                     Hint="@Loc.Get("ProjectAgentsInstancesHint")">
         <HeaderContent>

@@ -37,11 +37,18 @@ public sealed record EffectiveAgentConfig(
 
     /// <summary>
     /// True when Aiko can start this agent itself: the ACP transport is chosen and supported, and its
-    /// launcher is configured. The check is the one every caller means by "launchable", so it lives with
+    /// launch is configured. The check is the one every caller means by "launchable", so it lives with
     /// the configuration rather than being written out again at each start path.
     /// </summary>
-    public bool CanLaunchAcp =>
+    /// <remarks>
+    /// The native mode runs the <c>claude</c> CLI through Capastrum, so it needs no executable and only the
+    /// adapter that action belongs to. The npm and legacy command modes still need the launcher they store.
+    /// </remarks>
+    public bool CanLaunch =>
         Transport == AgentTransport.Acp &&
         SupportedTransports.Contains(AgentTransport.Acp) &&
-        Acp?.Executable is { Length: > 0 };
+        Acp is not null &&
+        (AgentAcpLaunch.ModeOf(Acp) == AgentAcpLaunchMode.Native
+            ? AgentAcpLaunch.IsClaudeCodeAdapter(AdapterId ?? Id)
+            : Acp.Executable is { Length: > 0 });
 }

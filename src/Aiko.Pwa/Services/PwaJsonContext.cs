@@ -56,6 +56,7 @@ namespace Aiko.Pwa.Services;
 [JsonSerializable(typeof(AgentConfig))]
 [JsonSerializable(typeof(EffectiveAgentConfig))]
 [JsonSerializable(typeof(IReadOnlyList<EffectiveAgentConfig>))]
+[JsonSerializable(typeof(AgentLaunchProbe))]
 [JsonSerializable(typeof(AgentCapabilityProfile))]
 [JsonSerializable(typeof(AgentAcpConfig))]
 [JsonSerializable(typeof(AgentSdkConfig))]

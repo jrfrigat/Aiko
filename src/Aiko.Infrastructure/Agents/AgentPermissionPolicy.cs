@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Capastrum.Acp;
+using Capastrum.Acp.ClaudeCode;
 
 namespace Aiko.Infrastructure.Agents;
 
@@ -44,6 +46,30 @@ public static class AgentPermissionPolicy
         }
 
         return ConfirmationResult.Allowed;
+    }
+
+    /// <summary>
+    /// Decides a native Claude Code permission request. The policy is the one the ACP path uses: a Bash
+    /// command is allowed only when every path it names stays inside the project; other tools carry no
+    /// terminal command, so, as on the ACP path, they are allowed.
+    /// </summary>
+    /// <param name="projectRoot">The project root the agent works in.</param>
+    /// <param name="request">The tool call Claude Code asks about.</param>
+    /// <returns>True when the call may run.</returns>
+    public static bool DecideTool(string projectRoot, ClaudeCodePermissionRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!StringComparer.OrdinalIgnoreCase.Equals(request.ToolName, "Bash") ||
+            request.Input.ValueKind != JsonValueKind.Object ||
+            !request.Input.TryGetProperty("command", out var command) ||
+            command.ValueKind != JsonValueKind.String)
+        {
+            return true;
+        }
+
+        return ReferenceEquals(
+            Decide(projectRoot, command.GetString()),
+            ConfirmationResult.Allowed);
     }
 
     private static bool IsInside(string path, string root)

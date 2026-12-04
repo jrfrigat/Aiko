@@ -150,9 +150,14 @@
                                 <AikoSelectField Label="@Loc.Get("AgentAcpLaunch")"
                                                  Value="@editor.LaunchMode.ToString()"
                                                  ValueChanged="value => SelectLaunchMode(editor, value)">
-                                    <option value="Command">@Loc.Get("AgentAcpLaunchCommand")</option>
-                                    <option value="Native">@Loc.Get("AgentAcpLaunchNative")</option>
                                     <option value="Npx">@Loc.Get("AgentAcpLaunchNpx")</option>
+                                    <option value="Native">@Loc.Get("AgentAcpLaunchNative")</option>
+                                    @if (editor.LaunchMode == AgentAcpLaunchMode.Command)
+                                    {
+                                        @* A configuration saved before the two-mode choice keeps the
+                                           command it runs; it is not offered to anyone else. *@
+                                        <option value="Command">@Loc.Get("AgentAcpLaunchCommand")</option>
+                                    }
                                 </AikoSelectField>
                             }
                         </div>
@@ -165,9 +170,9 @@
                                                Value="@editor.Package"
                                                ValueChanged="value => editor.Package = value ?? string.Empty" />
                                 }
-                                else
+                                else if (AgentAcpLaunch.RequiresExecutable(editor.LaunchMode))
                                 {
-                                    <AikoField Label="@Loc.Get(editor.LaunchMode == AgentAcpLaunchMode.Native ? "AgentAcpNativeExecutable" : "AgentAcpExecutable")"
+                                    <AikoField Label="@Loc.Get("AgentAcpExecutable")"
                                                Value="@editor.Executable"
                                                ValueChanged="value => editor.Executable = value ?? string.Empty" />
                                     <AikoField Label="@Loc.Get("AgentAcpArguments")"
@@ -177,6 +182,30 @@
                                                ValueChanged="value => editor.Arguments = value ?? string.Empty" />
                                 }
                             </div>
+                            @if (editor.LaunchMode == AgentAcpLaunchMode.Native)
+                            {
+                                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                                    @Loc.Get("AgentAcpNativeHint")
+                                </FlareText>
+                                @if (_probing)
+                                {
+                                    <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                                        @Loc.Get("AgentAcpNativeProbeChecking")
+                                    </FlareText>
+                                }
+                                else if (_probe is { Available: true } nativeProbe)
+                                {
+                                    <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.Primary">
+                                        @Loc.Format("AgentAcpNativeProbeFound", nativeProbe.Version ?? string.Empty)
+                                    </FlareText>
+                                }
+                                else if (_probe is { } failedProbe)
+                                {
+                                    <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.Error">
+                                        @Loc.Format("AgentAcpNativeProbeMissing", failedProbe.Error ?? string.Empty)
+                                    </FlareText>
+                                }
+                            }
                         }
 
                         @if (editor.Transport == AgentTransport.Acp)
@@ -265,6 +294,9 @@
     private string? _instanceMessage;
     private string? _message;
     private bool _hasError;
+    private AgentLaunchProbe? _probe;
+    private bool _probing;
+    private bool _probeLoaded;
 
     private bool HasUnsavedEdits =>
         !string.IsNullOrEmpty(_newInstanceId) || instanceEditors.Values.Any(editor => editor.IsDirty);
@@ -307,6 +339,9 @@
     /// <summary>Re-reads the effective list after an instance is added.</summary>
     [Parameter] public Func<Task>? Reload { get; set; }
 
+    /// <summary>Checks the Claude Code CLI the native launch uses; null hides the status line.</summary>
+    [Parameter] public Func<Task<AgentLaunchProbe?>>? Probe { get; set; }
+
     [Parameter] public string Title { get; set; } = string.Empty;
     [Parameter] public string Hint { get; set; } = string.Empty;
 
@@ -344,6 +379,12 @@
         if (_selectedId is null && !_adding && Configs.Count > 0)
         {
             _selectedId = Configs[0].Id;
+        }
+
+        if (SelectedConfig is { } selected &&
+            Editor(selected).LaunchMode == AgentAcpLaunchMode.Native)
+        {
+            _ = EnsureNativeProbeAsync();
         }
     }
 
@@ -431,6 +472,40 @@
         _adding = false;
         _message = null;
         _instanceMessage = null;
+        if (Configs.FirstOrDefault(config => StringComparer.Ordinal.Equals(config.Id, instanceId))
+                is { } config &&
+            Editor(config).LaunchMode == AgentAcpLaunchMode.Native)
+        {
+            _ = EnsureNativeProbeAsync();
+        }
+    }
+
+    /// <summary>
+    /// Asks the daemon once whether the native launch's CLI is installed. One answer serves the whole
+    /// screen: it describes the machine, not the instance being edited.
+    /// </summary>
+    private async Task EnsureNativeProbeAsync()
+    {
+        if (Probe is null || _probing || _probeLoaded)
+        {
+            return;
+        }
+
+        _probing = true;
+        try
+        {
+            _probe = await Probe();
+        }
+        catch (Exception)
+        {
+            _probe = null;
+        }
+        finally
+        {
+            _probing = false;
+            _probeLoaded = true;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private void BeginAdd()
@@ -488,7 +563,7 @@
         }
     }
 
-    private static void SelectLaunchMode(InstanceEditor editor, string? value)
+    private void SelectLaunchMode(InstanceEditor editor, string? value)
     {
         if (!Enum.TryParse<AgentAcpLaunchMode>(value, out var mode))
         {
@@ -503,6 +578,10 @@
         editor.Executable = executable;
         editor.Arguments = arguments;
         editor.LaunchMode = mode;
+        if (mode == AgentAcpLaunchMode.Native)
+        {
+            _ = EnsureNativeProbeAsync();
+        }
     }
 
     /// <summary>Reads one argument per line; surrounding space and empty lines are dropped.</summary>

@@ -389,13 +389,14 @@ Stage содержит:
   agent* на карточке) запускает процесс;
 - `automatic` стартует процесс сразу после записи execution.
 
-`IExecutionLaunchService` разрешает режим и агента, а `IAgentProcessRunner` запускает ACP-процесс через
-`Capastrum.Acp` с executable, аргументами и environment экземпляра, workspace выполнения и scoped
-MCP-endpoint для этого execution. `AgentLaunchRegistry` допускает один процесс на execution; повторный
-запуск уже работающего этапа возвращает тот же execution, а не второй процесс. Текст процесса идёт в
-execution log, permission-запросы решает `AgentPermissionPolicy` в пределах workspace root, а результат
-классифицируется как `Completed`, `Failed`, `RateLimited` или `Cancelled`. Передача этапа другому агенту
-сохраняет тот же execution и workspace и добавляет attempt.
+`IExecutionLaunchService` разрешает режим и агента, а `IAgentProcessRunner` запускает его. Нативный
+экземпляр Claude Code идёт через `ClaudeCodeRunner` Capastrum — без ACP-клиента и без исполняемого моста;
+npm-адаптер и конфигурация, сохранённая командой, запускают процесс через `Capastrum.Acp`. Оба получают
+workspace выполнения, scoped MCP-endpoint и environment экземпляра. `AgentLaunchRegistry` допускает один
+процесс на execution; повторный запуск уже работающего этапа возвращает тот же execution, а не второй
+процесс. Текст процесса идёт в execution log, permission-запросы решает `AgentPermissionPolicy` в
+пределах workspace root, а результат классифицируется как `Completed`, `Failed`, `RateLimited` или
+`Cancelled`. Передача этапа другому агенту сохраняет тот же execution и workspace и добавляет attempt.
 
 Fallback автоматический только при уверенно распознанном `rate-limited`: следующий включённый экземпляр,
 который допускает этап и ещё не пробовался, берёт тот же execution, а его промпт говорит продолжать по

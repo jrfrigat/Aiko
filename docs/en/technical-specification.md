@@ -394,14 +394,15 @@ installation, and silence is `manual`:
   agent*) starts the process;
 - `automatic` starts the process as soon as the execution is recorded.
 
-`IExecutionLaunchService` resolves the mode and the agent, and `IAgentProcessRunner` starts an ACP process
-through `Capastrum.Acp` with the instance's executable, arguments and environment, the execution's
-workspace and a scoped MCP endpoint for that execution. `AgentLaunchRegistry` allows one process per
-execution; a repeated start of a stage that is already running returns that execution instead of starting
-a second process. The process's text goes into the execution log, permission requests are decided by
-`AgentPermissionPolicy` inside the workspace root, and the result is classified as `Completed`, `Failed`,
-`RateLimited` or `Cancelled`. Handing a stage to another agent keeps the same execution and workspace and
-appends an attempt.
+`IExecutionLaunchService` resolves the mode and the agent, and `IAgentProcessRunner` starts it. A native
+Claude Code instance runs through Capastrum's `ClaudeCodeRunner` - no ACP client and no bridge executable -
+while the npm adapter and a configuration saved as a command start a process through `Capastrum.Acp`. Both
+receive the execution's workspace, a scoped MCP endpoint and the instance's environment. `AgentLaunchRegistry`
+allows one process per execution; a repeated start of a stage that is already running returns that execution
+instead of starting a second process. The process's text goes into the execution log, permission requests
+are decided by `AgentPermissionPolicy` inside the workspace root, and the result is classified as
+`Completed`, `Failed`, `RateLimited` or `Cancelled`. Handing a stage to another agent keeps the same
+execution and workspace and appends an attempt.
 
 The fallback is automatic only on a confidently recognized `rate-limited`: the next enabled instance the
 stage allows and that has not been attempted takes the same execution, and its prompt says to continue from

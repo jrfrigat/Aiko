@@ -66,7 +66,7 @@ public sealed class CapastrumAcpAgentTransport(
                             50);
                         return ValueTask.FromResult(decision);
                     }),
-                [AcpAikoServer.From(endpoint)],
+                [AikoMcpServer.ForAcp(endpoint)],
                 BuildPrompt(context),
                 async (startedSessionId, token) =>
                 {

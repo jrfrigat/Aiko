@@ -1,12 +1,17 @@
 namespace Aiko.Application.Agents;
 
-/// <summary>How an agent's ACP bridge is launched.</summary>
+/// <summary>How an agent's ACP transport is launched.</summary>
 public enum AgentAcpLaunchMode
 {
-    /// <summary>A command and its arguments, entered by the person.</summary>
+    /// <summary>
+    /// A command and its arguments, entered by the person. Configurations written before the launch mode
+    /// existed keep running this way, but the editor no longer offers it.
+    /// </summary>
     Command,
 
-    /// <summary>A native ACP bridge executable, such as the Claude Code native bridge.</summary>
+    /// <summary>
+    /// Claude Code started directly by Capastrum, with no ACP client and no bridge executable.
+    /// </summary>
     Native,
 
     /// <summary>The npm adapter started through <c>npx</c>.</summary>
@@ -24,16 +29,39 @@ public static class AgentAcpLaunch
     /// <summary>The npm package that provides the Claude Code ACP adapter, unless a configuration names another.</summary>
     public const string DefaultNpxPackage = "@zed-industries/claude-code-acp";
 
+    /// <summary>The adapter whose native mode is the Capastrum Claude Code action.</summary>
+    public const string ClaudeCodeAdapterId = "claude-code";
+
+    /// <summary>The Claude Code CLI the native action runs.</summary>
+    public const string NativeExecutable = "claude";
+
     /// <summary>
     /// The mode a configuration runs with: the stored one, or the one its executable implies for a
     /// configuration written before the mode existed.
     /// </summary>
     /// <param name="config">The ACP configuration, or null.</param>
-    /// <returns>The stored mode, or <see cref="AgentAcpLaunchMode.Command"/> for a command that is not npx.</returns>
+    /// <returns>
+    /// The stored mode; the npm adapter when the executable is npx; the native action when no executable is
+    /// stated; a command otherwise.
+    /// </returns>
     public static AgentAcpLaunchMode ModeOf(AgentAcpConfig? config) =>
         config?.Mode ?? (IsNpxLauncher(config?.Executable)
             ? AgentAcpLaunchMode.Npx
-            : AgentAcpLaunchMode.Command);
+            : string.IsNullOrWhiteSpace(config?.Executable)
+                ? AgentAcpLaunchMode.Native
+                : AgentAcpLaunchMode.Command);
+
+    /// <summary>Whether an adapter is the Claude Code adapter the native action runs.</summary>
+    /// <param name="adapterId">The adapter id, or null.</param>
+    /// <returns>True when the native Capastrum action can run this adapter.</returns>
+    public static bool IsClaudeCodeAdapter(string? adapterId) =>
+        StringComparer.OrdinalIgnoreCase.Equals(adapterId, ClaudeCodeAdapterId);
+
+    /// <summary>Whether a launch mode asks the person for an executable and arguments.</summary>
+    /// <param name="mode">The launch mode.</param>
+    /// <returns>True for the command mode only: npx asks for a package and native needs no launcher.</returns>
+    public static bool RequiresExecutable(AgentAcpLaunchMode mode) =>
+        mode == AgentAcpLaunchMode.Command;
 
     /// <summary>The npm package a configuration names, or the default Claude Code adapter.</summary>
     /// <param name="config">The ACP configuration, or null.</param>
@@ -84,7 +112,7 @@ public static class AgentAcpLaunch
         if (from == AgentAcpLaunchMode.Npx && to != AgentAcpLaunchMode.Npx)
         {
             // The npx launcher and its arguments belong to that mode: carrying them into another mode
-            // would send an npm command line to a native bridge or a custom command.
+            // would send an npm command line to the native action or a custom command.
             return (IsNpxLauncher(executable) ? string.Empty : executable ?? string.Empty, string.Empty);
         }
 
@@ -93,10 +121,13 @@ public static class AgentAcpLaunch
 
     /// <summary>The executable and arguments a mode stores.</summary>
     /// <param name="mode">The chosen launch mode.</param>
-    /// <param name="executable">The executable entered for Command or Native.</param>
-    /// <param name="arguments">The arguments entered for Command or Native.</param>
+    /// <param name="executable">The executable entered for the command mode.</param>
+    /// <param name="arguments">The arguments entered for the command mode.</param>
     /// <param name="package">The npm package entered for Npx.</param>
-    /// <returns>The executable and arguments Aiko starts.</returns>
+    /// <returns>
+    /// The executable and arguments Aiko starts. The native mode stores neither: Capastrum runs the
+    /// <c>claude</c> CLI itself, so a path left from the old bridge mode is not carried forward.
+    /// </returns>
     public static (string Executable, IReadOnlyList<string> Args) Resolve(
         AgentAcpLaunchMode mode,
         string? executable,
@@ -107,6 +138,11 @@ public static class AgentAcpLaunch
         {
             var name = string.IsNullOrWhiteSpace(package) ? DefaultNpxPackage : package.Trim();
             return (NpxExecutable, ["-y", name]);
+        }
+
+        if (mode == AgentAcpLaunchMode.Native)
+        {
+            return (string.Empty, []);
         }
 
         return (

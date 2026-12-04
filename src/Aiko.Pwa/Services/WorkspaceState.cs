@@ -602,6 +602,24 @@ internal sealed class WorkspaceState : IAsyncDisposable
         await NotifyAsync();
     }
 
+    /// <summary>
+    /// Checks whether the Claude Code CLI the native launch uses is installed. A probe that cannot run is
+    /// null rather than an error: the settings screen must stay usable, and the launch itself will speak.
+    /// </summary>
+    public async Task<AgentLaunchProbe?> ProbeClaudeCodeAsync()
+    {
+        try
+        {
+            return await _http.GetFromJsonAsync<AgentLaunchProbe>(
+                "api/v1/agents/claude-code/launch-probe",
+                PwaJson.Options);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Saves the user layer of one agent configuration and keeps the effective answer.</summary>
     public async Task<bool> SaveUserAgentConfigAsync(AgentConfig config)
     {

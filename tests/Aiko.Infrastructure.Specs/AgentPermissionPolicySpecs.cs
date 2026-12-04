@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Aiko.Infrastructure.Agents;
 using Capastrum.Acp;
+using Capastrum.Acp.ClaudeCode;
 using Xunit;
 
 namespace Aiko.Infrastructure.Specs;
@@ -40,5 +42,43 @@ public class AgentPermissionPolicySpecs
             null);
 
         Assert.True(ReferenceEquals(ConfirmationResult.Allowed, result));
+    }
+
+    [Theory]
+    [InlineData("dotnet build", true)]
+    [InlineData("cat src/file.cs", true)]
+    [InlineData("cat ../secret.txt", false)]
+    [InlineData("type C:\\Windows\\win.ini", false)]
+    public void Native_bash_requests_keep_the_same_project_boundary(
+        string command,
+        bool expected)
+    {
+        var request = new ClaudeCodePermissionRequest(
+            "Bash",
+            "tool-1",
+            JsonSerializer.SerializeToElement(new { command }),
+            null,
+            null);
+
+        Assert.Equal(
+            expected,
+            AgentPermissionPolicy.DecideTool(
+                Path.Combine(Path.GetTempPath(), "aiko-project"),
+                request));
+    }
+
+    [Fact]
+    public void Native_tools_without_a_terminal_command_are_allowed()
+    {
+        var request = new ClaudeCodePermissionRequest(
+            "Write",
+            "tool-1",
+            JsonSerializer.SerializeToElement(new { file_path = "C:\\outside.txt" }),
+            null,
+            null);
+
+        Assert.True(AgentPermissionPolicy.DecideTool(
+            Path.Combine(Path.GetTempPath(), "aiko-project"),
+            request));
     }
 }
