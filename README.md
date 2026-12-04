@@ -18,7 +18,10 @@ on disk, in Git-friendly Markdown and JSON.
 
 Aiko does not replace your agents. It connects them: cards move through user-defined workflow
 stages, each stage can run in a different agent, and an unfinished stage (for example, after a
-rate limit) hands off to another agent without losing history.
+rate limit) hands off to another agent without losing history. Aiko can also start the agent
+itself: a stage's launch mode leaves the run to you, waits for one confirmation, or starts the
+chosen instance at once - with the live log on the card, its own Git worktree when the project asks
+for one, and an automatic hand-off when the agent hits its rate limit.
 
 Commands can also reach an agent directly. Each agent's configuration names a transport - `command`,
 `acp` or `sdk` - and what the agent can do; *Place command* hands the request to a capable agent over
@@ -86,7 +89,7 @@ directories and the database are never deleted automatically.
 dotnet test Aiko.slnx
 ```
 
-113 xUnit facts across four suites: domain rules, infrastructure/file/SQLite behavior, daemon
+1033 xUnit facts across four suites: domain rules, infrastructure/file/SQLite behavior, daemon
 integration (MCP tools plus the REST API, its status codes and the loopback/Host/Origin guard) and the
 client JSON contract. The integration suite boots its own daemon on a random port with an isolated
 database - no manual orchestration needed.
@@ -122,6 +125,19 @@ database - no manual orchestration needed.
   parent value with configurable weights (versioned formula)
 - **Execution loop** - `StageExecution` owns the workspace; `AgentAttempt` records each agent's
   run, so handoff, resume, pause and rate-limit states never lose history
+- **Agent launch from the board** - a stage runs in one of three launch modes: `manual` records the
+  run and leaves it to you, `manualConfirm` waits for the *Launch agent* button, and `automatic`
+  starts the chosen instance at once. The card picks the instance, shows the live log and the
+  attempt history, and its pause, resume and cancel reach the process. A confidently recognised
+  rate limit hands an automatic run to the next allowed instance; a daemon restart marks runs that
+  lost their process as needing attention.
+- **Shared or isolated workspace** - `shared` runs in the checkout you have open; `worktree` gives
+  every execution a detached Git worktree under `%LOCALAPPDATA%\Aiko\worktrees`, which a hand-off
+  keeps and Aiko never deletes by itself
+- **Work that belongs to a neighbour** - a linked project carries what it is for and where its
+  reference lives; an agent files a card there with `aiko_create_card_in_project` and starts it with
+  `aiko_start_linked_stage`, under this project's cross-project policy and the target's launch mode,
+  and the target's feed records where the request came from
 - **Durable memory** - decisions, conventions and lessons live in `.aiko/memory` as Markdown and
   are searchable through an SQLite FTS5 index
 - **Unified agent installer** - discovers Claude Code, Codex, Cursor, ZCode, Cline and OpenCode installations and
@@ -209,11 +225,11 @@ forwarding, loopback-only):
 aiko-stdio --url http://127.0.0.1:<port>/mcp/projects/<handle>
 ```
 
-The stable tool set (43 tools): project context, card CRUD, linking, estimating and taking a card, the
+The stable tool set (58 tools): project context, card CRUD, linking, estimating and taking a card, the
 card discussion (adding and reading the notes on a card), the full stage-execution life cycle (start /
 report progress / request scope expansion / complete / pause / handoff / resume / report agent state),
-memory search and store, project registration and listing, templates, diagnostics and reindex, settings,
-backup and opening the UI. Tool
+starting a card in a linked project (`aiko_start_linked_stage`), memory search and store, project
+registration and listing, templates, diagnostics and reindex, settings, backup and opening the UI. Tool
 descriptions instruct agents to fetch the project context first; installed skills, rules and
 `AGENTS.md` blocks reinforce it per agent.
 
@@ -307,10 +323,11 @@ what the UI cannot do yet.
 
 Implemented and covered by the test suites: the daemon (REST, project-scoped and daemon-level MCP, SSE),
 file-first storage with rebuildable SQLite projections, the typed card graph with effective priorities, the
-execution loop (attempts, handoffs, pause/resume, commit policies), durable memory, the unified agent
+execution loop (attempts, handoffs, pause/resume, commit policies, automatic launch over ACP, the execution
+log and restart recovery, shared and worktree workspaces), durable memory, the unified agent
 installer, and the PWA - board, project page, card page (scope, acceptance criteria, live diff, discussion,
-runs), workflow sets, agent bridges and analytics.
+runs with their launch controls and log), workflow sets, agent bridges and analytics.
 
 Post-MVP, as tracked in §29 of the [specification](docs/en/technical-specification.md#29-implementation-status):
-git push and branch handling, `WorkspaceMode.Worktree`, filesystem watching and reconciliation, agent
-autolaunch, the interactive installer, and the memory and journal screens in the UI.
+git push and branch handling, filesystem watching and reconciliation, the interactive installer, and the
+memory and journal screens in the UI.

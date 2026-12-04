@@ -163,7 +163,7 @@ configured, in which case the button completes it. An agent that is not on `PATH
 
 ## Settings
 
-Two levels exist, and the narrower one wins:
+Configuration lives in three places, and the narrower one wins:
 
 - **Template** (`templates/default/template.json` next to the daemon's database) - what a new project is
   created from: the execution defaults, the scoring model (weights, criteria, size grid) and the pipelines
@@ -171,17 +171,22 @@ Two levels exist, and the narrower one wins:
   projects created afterwards, never the ones that already exist.
 - **Project** (`.aiko/settings.json`) - the values this project actually runs with, copied in at creation.
   The **Project settings** screen edits this one, and only this one.
+- **User** (`%LOCALAPPDATA%\Aiko\app-settings.json`) - the machine's launch mode. It is the one section
+  with an installation-wide level, because "may Aiko start an agent on this machine" is one answer for
+  every project this person opens; a stage or a project that states a mode of its own overrides it. The
+  daemon page edits it.
 
-There is no installation-wide level: what a project does not state it does not inherit from anything, so the
-Project settings screen has no "reset to app defaults" to offer. What it offers instead is **Change
-workflow** - point the project at another workflow set - and **Create template** - capture the project as a
-set other projects can start from.
+Apart from the launch mode there is no installation-wide level: what a project does not state it does not
+inherit from anything, so the Project settings screen has no "reset to app defaults" to offer. What it
+offers instead is **Change workflow** - point the project at another workflow set - and **Create
+template** - capture the project as a set other projects can start from.
 
 Currently configured: execution (workspace mode, max concurrent runs, and the policies for scope overlap,
-scope widening, commits and pushes), and the priority model - blending weights, the criteria with their
-ranges and agent instructions, and the size grid.
+scope widening, commits and pushes), the launch mode, the cross-project write policy and target list, and
+the priority model - blending weights, the criteria with their ranges and agent instructions, and the size
+grid.
 
-There is a third level that is not configuration at all: **Appearance** (`/appearance`, in the rail's
+There is another level that is not configuration at all: **Appearance** (`/appearance`, in the rail's
 overview group) holds how the interface looks and reads for the person in front of it: the language, the
 theme mode and the palette. Nothing there is written to a file: the choice goes to the
 browser's local storage, so it follows the browser rather than the project, and neither a template nor a
@@ -234,8 +239,9 @@ template file: `capture` takes an existing project as the template, `export`/`im
 installations, and `apply` puts it onto a project that already exists. `apply` is refused, rather than
 half-done, when a card would be left in a stage the template does not have.
 
-A command names exactly one target, `--project` or `--template`, because there is no installation-level
-settings document: a project is created from a template and owns its copy from then on, so editing a
+A command names exactly one target, `--project` or `--template`, because there is no general
+installation-level settings document: the one machine-wide value, the launch mode, is edited on the daemon
+page. A project is created from a template and owns its copy from then on, so editing a
 template cannot reach a project that already exists. Writing goes through the running daemon, which
 reprojects the board afterwards and refuses a pipeline that would leave a card in a stage it removed;
 `workflow get` reads the project's own file and needs no daemon.
@@ -383,11 +389,42 @@ of starting a new one - that is what "one run is one stage" means, and it is why
 exactly one stage and then stops. The board itself stays free: a person may drag a card to any column, and
 `aiko doctor` reports the cards that were pushed past a stage that was not finished.
 
-"Running" means the agent **said** it is running, not that its process is alive: Aiko does not start agents,
-it only records what an agent reports. A stage is completed only when its required artifacts are in place and
-the card was re-estimated; `/aiko-run <cardId> --all` is the one mode that walks the pipeline by itself -
-descending into the children of a container, creating the ones a stage calls for and working each of them before
-returning to the parent, with the parent's run parked so the tree keeps one run slot - and even it stops for a
+### Launching a stage
+
+Aiko can start the agent for you. Whether it does is the **launch mode**, which resolves from the
+stage to the project and then to the machine: a stage that names a mode wins, otherwise the project's,
+otherwise the installation's; silence is `manual`. The project's mode is on its settings screen, the
+machine's on the daemon page, and one stage can override both in the workflow editor.
+
+- `manual` - starting a stage records the run and leaves the agent to you. This is the default.
+- `manualConfirm` - the run is recorded and the card shows **Launch agent**; the process starts only
+  after you press it.
+- `automatic` - the chosen instance starts as soon as the run is recorded.
+
+Start a stage from the card's **Run** panel: pick one of the project's configured agent instances (one
+adapter can appear several times - the same Claude Code on a subscription, a DeepSeek endpoint or a
+local model) and press **Start stage**. The run panel shows the live log, with *follow* on by default;
+**Pause run**, **Resume run** and **Cancel run** reach the process, not only the record, and the
+attempt history names the instance, the state and both timestamps. An automatic launch needs an ACP
+instance with an executable; a `command` agent is not started this way and stays in the queue. A
+repeated start of a stage that is already working answers with the same run instead of starting a
+second process.
+
+A confidently recognised rate limit hands an automatic run to the next enabled instance the stage
+allows - another instance of the same adapter counts, which is what naming them is for - and tells it
+to continue from the card's artifacts and feed. With no such instance the run becomes **needs
+attention**. A daemon that restarts finds the runs its journal still calls running and marks them
+needs attention too: the daemon has lost the process it started, and resuming starts a new attempt.
+
+The workspace is either `shared` - the checkout you have open - or `worktree`: every execution gets
+its own detached Git worktree under `%LOCALAPPDATA%\Aiko\worktrees\<project>\<execution>`. A hand-off
+keeps the worktree, and Aiko does not delete it when the stage finishes, because the work in it is
+yours to collect.
+
+A stage is completed only when its required artifacts are in place and the card was re-estimated;
+`/aiko-run <cardId> --all` is the one mode that walks the pipeline by itself - descending into the
+children of a container, creating the ones a stage calls for and working each of them before returning
+to the parent, with the parent's run parked so the tree keeps one run slot - and even it stops for a
 question to the user, a failure or a rate limit, a forbidden policy or a missing required artifact.
 
 ## Git
@@ -411,8 +448,8 @@ Every card has a feed: notes from people and reports from agents. A note is auth
 with the card, in its own folder: `.aiko/workflows/<stories|tasks>/<cardId>/discussion.json`, next to `card.json`. The
 **Discussion & commands** tab shows the feed (who, when, what) and a box for a new note; the box sits above the
 feed, and the notes are newest first, so a note appears directly under it. The `/benchmark` and `/leak-check`
-chips add a command to the text. Nothing is launched from here: the daemon records work, you run the agent - a
-command in the text is addressed to whoever opens the stage. A note is shown as markdown -
+chips add a command to the text. Nothing is launched from here: a note records work, and the command in the
+text is addressed to whoever opens the stage - to start the agent, use the run panel. A note is shown as markdown -
 headings, lists, bold, code and tables - with raw HTML and script links stripped; a wide table or code block
 scrolls inside its note.
 
@@ -511,3 +548,12 @@ A hand-over is this project's own decision, and the two settings that carry it s
 
 The project being written to configures nothing about it: it sees the mark of where the card came from, and what
 to do with the card itself is its business.
+
+The hand-over can also start the work. After filing the card, an agent working here can call
+`aiko_start_linked_stage` with the target project, the card and, optionally, the stage and a configured
+agent instance there. The call is gated exactly like the filing: the two projects must be linked, and this
+project's **Writing to other projects** policy and target list decide. The target's own launch mode then
+decides what happens - a manual project records the run for its person, a confirming one waits, an
+automatic one starts the agent - and its feed gets a note naming this project, the source card and the
+adapter that asked. The scoped token an agent holds here does not open the neighbour by itself: this tool
+is the only path, and the link and the policy are its gate.

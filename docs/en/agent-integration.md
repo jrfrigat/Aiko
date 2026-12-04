@@ -207,9 +207,10 @@ command. Nothing about it names a stage of a particular pipeline, so it works in
 per-stage commands it replaces (`/aiko-analyze`, `/aiko-implement`, `/aiko-review`, `/aiko-complete`) and
 `/aiko-next-stage` all named stages of the default template, the same hardcoding card types no longer have.
 
-`/aiko-commands` empties the project's command queue: the requests a person placed on a card while no agent
-was running. Aiko does not start agent processes, so the button on the card page writes a command into
-`.aiko/commands.json` and nothing else; this procedure is what carries it out. The agent reads the queue
+`/aiko-commands` empties the project's command queue: the requests a person placed on a card for a
+`command` agent. Aiko starts ACP instances itself by the launch mode, but it cannot start a command-only
+agent, so the button on the card page writes a command into `.aiko/commands.json` and nothing else; this
+procedure is what carries it out. The agent reads the queue
 with `aiko_list_commands`, takes one command with `aiko_claim_command` (a refusal means another agent has
 it, or the person placed it for a different agent), does what its action asks - `Start` calls
 `aiko_start_stage` and then works the stage exactly as `/aiko-run` does, `Pause` and `Resume` call
@@ -278,16 +279,16 @@ over is therefore the same address the UI links to itself, not a second form of 
 | Edit a card | — | `aiko_update_card` (pass `projectId` to amend a linked project's card, under the same policy and `userConfirmed` as a hand-over) | Card page - *Save card* |
 | Estimate a card's size and scores | `/aiko-estimate <cardId>` | `aiko_estimate_card` | Card page - *Ask to estimate* |
 | Move a card between stages | `/aiko-run <cardId> <stageId>` | `aiko_move_card` | Drag a card between columns |
-| Start a stage | — | `aiko_start_stage` | — (the board shows the resulting state) |
+| Start a stage | — | `aiko_start_stage` | Card page - *Start stage*: pick a configured instance and start; the launch mode decides whether the process starts, waits for *Launch agent*, or is left to you |
 | Report progress | `/aiko-run` | `aiko_report_progress` | Card page - execution history |
 | Request scope expansion | `/aiko-scope` | `aiko_request_scope_expansion` | Card page - declared vs actual files |
-| Hand off to another agent | `/aiko-handoff` | `aiko_handoff_execution` | Card page - execution history |
+| Hand off to another agent | `/aiko-handoff` | `aiko_handoff_execution` | Card page - execution history; an automatic run hands off by itself on a recognised rate limit |
 | Complete a stage | `/aiko-run` | `aiko_complete_stage` | Drag to the next column |
 | Post the stage's outcome into the card's discussion | `/aiko-run` | `aiko_add_comment`, `aiko_list_comments` | Card page - discussion tab |
 | Record and search memory | `/aiko-memory` | `aiko_store_memory`, `aiko_search_memory` | — (not in the UI yet; REST: `GET .../memory`, `GET .../memory/search?q=`, `GET`/`PUT`/`DELETE .../memory/document`) |
 | Edit the pipeline | — | — | Workflow page |
 | Read settings | — | `aiko_get_settings` | Settings page |
-| Change settings | `/aiko-settings` | `aiko_update_settings` | Settings page |
+| Change settings | `/aiko-settings` | `aiko_update_settings` | Settings page; the launch mode also has the installation level on the daemon page |
 | Rebuild projections | — | `aiko_reindex` | — (`aiko reindex`) |
 | Diagnose the installation | `/aiko-doctor` | `aiko_doctor` | — (`aiko doctor`) |
 | Verify a project's data | — | `aiko_verify_project` | — (`aiko verify`; `--seal` records the baseline, and only the user runs it) |
@@ -296,9 +297,10 @@ over is therefore the same address the UI links to itself, not a second form of 
 | Back up a project | `/aiko-backup` | `aiko_backup` | — |
 | Link a project, say what it is for and where its reference lives | `/aiko-link <slug> <description>` | `aiko_link_project`, `aiko_unlink_project`, `aiko_list_links` | Rail - *Linked projects* |
 | File a card into a linked project | `/aiko-link` for the link, then the project's own contract | `aiko_create_card_in_project` (`userConfirmed` on an *Ask* project) | — (only an agent files the card; it lands on the target project's board) |
+| Start a card in a linked project | — (the contract names `aiko_start_linked_stage`) | `aiko_start_linked_stage` - the target project's launch mode applies, and a configured `agentInstanceId` may name the agent | — (the agent starts it; the target's card shows the run and its feed records the origin) |
 | Decide whether a linked project may be written to | — | — (the `crossProject` section of the writing project's settings: its policy and its list of targets) | Project settings - *Writing to other projects* and *Projects this one may write to* |
 | See where a cross-project card came from | — | — (the card carries its own `origin`) | Card page - *Origin*: the source project, the source card when one was named, the adapter and how long ago |
-| Manage a run - start, pause, resume, hand off, complete, cancel | `/aiko-run`, `/aiko-handoff` | `aiko_start_stage`, `aiko_pause_execution`, `aiko_resume_execution`, `aiko_handoff_execution`, `aiko_complete_stage`, `aiko_report_agent_state` | — (the card page reads the run history; the controls, and the REST lifecycle behind them, are not built) |
+| Manage a run - start, pause, resume, hand off, complete, cancel | `/aiko-run`, `/aiko-handoff` | `aiko_start_stage`, `aiko_pause_execution`, `aiko_resume_execution`, `aiko_handoff_execution`, `aiko_complete_stage`, `aiko_report_agent_state` | Card page - *Start stage*, *Launch agent*, *Pause run*, *Resume run* and *Cancel run*, with the live log and the attempt history |
 | See every active run of the project | — | — (the board snapshot carries the latest run of each stage) | — (runs are visible inside a card only; no project-wide section) |
 | Read the project's event journal | — | — | — (`GET /api/v1/projects/{id}/events/history` exists; nothing reads it) |
 | Move a card with explicit stage actions (next, return, cancel) | — | `aiko_move_card` | — (drag only; the explicit actions are not built) |
@@ -471,12 +473,45 @@ stays in the queue. A command that named an instance is never silently given to 
 sessions are marked lost and the command stays taken; Aiko does not retry automatically, so the same stage is
 not worked twice.
 
-Current limits: permission decisions confine work to the project root - the card's declared scope is not
+Current limits: permission decisions confine work to the workspace root - the card's declared scope is not
 parsed exactly; the agent settings screen edits the display name, the transport, the ACP executable and the
-environment, while ACP arguments, timeouts and SDK settings stay read-only; the card's command list shows the
-queue state, not the live delivery record.
+environment, while ACP arguments, timeouts and SDK settings stay read-only; Aiko does not push and never
+commits on its own; a command-only agent is never started by Aiko and stays in the queue.
+
+### Launching a stage
+
+Aiko starts the agent itself when the launch mode says so. The mode resolves from the stage to the
+project and then to the installation-level document (`%LOCALAPPDATA%\Aiko\app-settings.json`, which holds
+only `launch`); silence is `manual`. `manualConfirm` records the run and waits for *Launch agent*, and
+`automatic` starts the chosen instance at once. Starting a stage on the card picks the instance; the run
+panel shows the live log and the attempts, and pause, resume and cancel reach the process. A repeated
+start of the same running stage returns the same execution.
+
+An automatic run that hits a confidently recognised rate limit hands the execution to the next enabled
+instance the stage allows - instance by instance, so a second configuration of the same adapter is
+eligible - and the prompt tells it to continue from the card. With no next instance the run becomes needs
+attention. A daemon restart does the same for runs its journal still calls `Running`. The process writes to
+the execution log (`GET .../executions/{id}/log`, event `execution.log`), and its text appears on the card
+as it arrives.
+
+The workspace follows the project's `workspaceMode`: `shared` is the checkout you have open, and `worktree`
+gives each execution its own detached Git worktree under
+`%LOCALAPPDATA%\Aiko\worktrees\<projectId>\<executionId>`; a hand-off keeps it.
+
+### Starting work in a linked project
+
+An agent that filed a card into a linked project can start it there with `aiko_start_linked_stage`. The
+current project must link to the target, and its `crossProject` policy decides: `deny` refuses, `ask`
+needs `userConfirmed=true`, `allow` starts; a non-empty target list narrows the reachable projects. The
+target card's stage and blockers are checked as a local start, the agent is chosen by `agentInstanceId`,
+then `agentAdapterId`, then the stage's default adapter, then the first enabled instance, and the stage
+must allow it. The target project's launch mode decides what actually happens - record, wait for
+confirmation or start - so an automatic target can start its own agent without the caller holding
+anything but the link. The target's feed receives a note with the source project, the source card and the
+adapter that asked; the scoped token of the calling project does not reach the neighbour by itself.
 
 ## Rate limits and handoffs
 
 When an agent reports `rate-limited`, hand the execution to another agent with
-`aiko_handoff_execution`. The full attempt history is preserved.
+`aiko_handoff_execution`. An automatic run does the same by itself when the rate limit is recognised
+confidently and a next instance exists. The full attempt history is preserved either way.

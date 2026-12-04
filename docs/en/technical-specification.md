@@ -377,8 +377,34 @@ includes:
 - the last useful error/output;
 - a reference to the previous Attempt.
 
-In the MVP the fallback is manual. Later: `manual`, `ask`, `automatic` and an ordered agent list.
-Only confidently recognized `rate-limited` permits an automatic fallback.
+### 12.0 Agent launch and automatic handoff
+
+A stage can be started by an agent or by Aiko itself. The **launch mode** resolves stage → project → user
+installation, and silence is `manual`:
+
+- `manual` records the execution and starts nothing;
+- `manualConfirm` records it in `WaitingForUser`; `POST .../executions/{id}/launch` (the card's *Launch
+  agent*) starts the process;
+- `automatic` starts the process as soon as the execution is recorded.
+
+`IExecutionLaunchService` resolves the mode and the agent, and `IAgentProcessRunner` starts an ACP process
+through `Capastrum.Acp` with the instance's executable, arguments and environment, the execution's
+workspace and a scoped MCP endpoint for that execution. `AgentLaunchRegistry` allows one process per
+execution; a repeated start of a stage that is already running returns that execution instead of starting
+a second process. The process's text goes into the execution log, permission requests are decided by
+`AgentPermissionPolicy` inside the workspace root, and the result is classified as `Completed`, `Failed`,
+`RateLimited` or `Cancelled`. Handing a stage to another agent keeps the same execution and workspace and
+appends an attempt.
+
+The fallback is automatic only on a confidently recognized `rate-limited`: the next enabled instance the
+stage allows and that has not been attempted takes the same execution, and its prompt says to continue from
+the card's artifacts and feed. The instance is the unit, so another instance of the same adapter is a valid
+next agent. No candidate leaves the run in `NeedsAttention`. A daemon restart marks journal entries still
+in `Running` as `NeedsAttention` (`ExecutionRecoveryService`), because the daemon has lost the process it
+started; resuming starts a new attempt.
+
+The `command` transport keeps the queue: Aiko does not start a command-only agent, and its delivery is the
+queue record described in §12.2.
 
 ### 12.1 Stage state and the completion gate
 
@@ -426,9 +452,10 @@ re-estimate the card with `aiko_estimate_card`"), and the working contract state
 
 ### 12.2 The command queue
 
-Aiko does not run agent processes, so a request that starts in the UI has to survive until an agent is
-there to take it. That is what the project's command queue is: `.aiko/commands.json`, one document per
-project, written atomically beside the cards and readable without the daemon.
+Aiko can start an ACP agent itself (§12.0), so a request that starts in the UI does not have to wait for
+an agent. A `command` agent is still one Aiko cannot start, and the project's command queue is what
+carries the request until an agent takes it: `.aiko/commands.json`, one document per project, written
+atomically beside the cards and readable without the daemon.
 
 ```text
 {
@@ -603,12 +630,13 @@ same list as a warning in the execution's `ProgressSummary`; `ask` refuses the s
 to the person - change the policy to `allow` or finish/pause the overlapping run. `ask` creates no execution
 waiting for attention: before the start there is no execution to put in that state.
 
-Worktree mode is added through an `IWorkspaceStrategy` without changing the domain. In it, the
-new agent after a handoff connects to the existing worktree of the StageExecution.
-
-Decision: `WorkspaceMode.Worktree` is declared in the domain but **not executed** in the MVP - only `Shared`
-runs. Implementing it is a post-MVP step that goes through `IWorkspaceStrategy` and leaves the domain model
-untouched; until then the mode exists so the model does not have to change when it arrives.
+Worktree mode is executed through `IWorkspaceStrategy`: the coordinator prepares
+`git worktree add --detach <path> HEAD` under
+`%LOCALAPPDATA%\Aiko\worktrees\<projectId>\<executionId>` before the card moves, so a worktree that cannot
+be created leaves no run behind. The execution records the real mode and path. A hand-off keeps the same
+worktree, and Aiko does not remove it when the stage finishes - the work in it belongs to the person. A host
+without the strategy (the CLI's offline use) refuses a worktree run rather than silently using the shared
+checkout.
 
 ## 14. ScopeFiles
 
@@ -734,8 +762,11 @@ aiko ui
 
 `aiko-ui` is the canonical skill; `stitch-ui` is a possible alias.
 
-SSE streams execution events and logs. After a reconnect the client sends the last event id. The
-full log is read page by page over REST so the browser does not hold it in memory.
+SSE streams execution events and logs (`execution.log`); after a reconnect the client sends the last event
+id. The full log is read page by page over REST -
+`GET /api/v1/projects/{projectId}/executions/{executionId}/log?after=<id>&limit=<n>` - so the browser does
+not hold it in memory. The card's run panel follows the stream and can stop following without stopping the
+agent.
 
 ## 18. Kanban projections
 
@@ -796,6 +827,9 @@ branch handling beyond this are post-MVP.
 - `Origin` and `Host` validation, DNS rebinding protection.
 - Authentication for MCP HTTP and browser sessions.
 - Secrets live outside the project in a protected user-data store.
+- Aiko starts only a configured ACP executable, with the instance's environment and a scoped MCP token for
+  that execution; the token is revoked when the run ends, and permission requests are confined to the
+  execution's workspace.
 - Permissions are split into read, project-write, process-execute and external-publish.
 - Arbitrary commands get no implicit allow.
 - Logs redact known secrets and have a bounded retention.
@@ -858,10 +892,13 @@ and warnings by adapter; one adapter's failure does not hide the results of the 
 Levels of *application* settings: project -> workflow/stage -> card/execution. The more specific value wins.
 Every effective-config endpoint shows the value and its source.
 
-There is no installation-wide settings document. A project is created from a **template** (a workflow set)
-and owns its copy from then on: what a project does not state it does not inherit from anything, so the
-template is the source of defaults rather than a level that keeps acting on existing projects. Editing a
-template affects the projects created afterwards, never the ones that already exist.
+There is no general installation-wide settings document. The one exception is the launch mode: the
+user-level `%LOCALAPPDATA%\Aiko\app-settings.json` holds only `launch`, and it is the value a project or a
+stage that states nothing inherits (the resolution order is stage → project → user). A project is created
+from a **template** (a workflow set) and owns its copy from then on: what a project does not state it does
+not inherit from anything, so the template is the source of defaults rather than a level that keeps acting
+on existing projects. Editing a template affects the projects created afterwards, never the ones that
+already exist.
 
 The daemon's own `settings.json` (port and similar host-level facts) is a different thing: it is
 infrastructure configuration, not application settings, and is not part of the levels above.
@@ -976,12 +1013,12 @@ read as a description of a finished product where it is not one.
 | 9 | Relation graph | Implemented inside a project; cross-project relations are out of scope (see §3) |
 | 10 | Priority | Implemented, including recursion through parent stories |
 | 11 | Workflows and internal skills | Workflow and its editor are implemented; the base `aiko-*` skills are written by the adapters; the wider skill catalogue is in progress |
-| 12 | Execution and handoff | Implemented; workspace/diff and logs inside the handoff document are partial |
-| 13 | Concurrency and workspaces | Implemented: run limit plus per-card and per-project locks. `WorkspaceMode.Worktree` is declared but not executed - only `Shared` runs |
+| 12 | Execution and handoff | Implemented: launch modes, the ACP runner, the execution log, automatic rate-limit handoff and restart recovery; workspace/diff inside the handoff document remain partial |
+| 13 | Concurrency and workspaces | Implemented: run limit, per-card and per-project locks, shared and worktree workspaces (one worktree per execution; a handoff keeps it) |
 | 14 | ScopeFiles | Implemented, including the out-of-scope report |
 | 15 | Agents and adapters | Implemented: Claude Code, Codex, Cursor, ZCode |
 | 16 | MCP | Implemented: project-scoped and daemon-level endpoints, REST parity on stage validation |
-| 17 | REST, SSE and the local UI | Implemented; SSE with watermark, replay and project checking |
+| 17 | REST, SSE and the local UI | Implemented; SSE with watermark, replay and project checking, plus the paged execution log |
 | 18 | Kanban projections | Implemented (Tasks / Stories / Combined) |
 | 19 | Memory | Implemented on FTS5 |
 | 20 | Git | Implemented: reading the repository (branch, changes, log, the diff of a card's files) by running the `git` client, plus the commit policies; push and branch handling are post-MVP |
