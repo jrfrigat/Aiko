@@ -6,13 +6,20 @@ namespace Aiko.Server.Contracts;
 /// </summary>
 /// <param name="StageId">Workflow stage to work.</param>
 /// <param name="AgentAdapterId">Agent that takes the stage.</param>
-internal sealed record StartExecutionRequest(string StageId, string AgentAdapterId);
+/// <param name="AgentInstanceId">Configured agent instance that carries the environment, or null.</param>
+internal sealed record StartExecutionRequest(
+    string StageId,
+    string AgentAdapterId,
+    string? AgentInstanceId = null);
 
 /// <param name="Reason">Why the execution is paused; shown to whoever picks it up.</param>
 internal sealed record PauseExecutionRequest(string Reason);
 
 /// <param name="AgentAdapterId">Agent that resumes the execution.</param>
-internal sealed record ResumeExecutionRequest(string AgentAdapterId);
+/// <param name="AgentInstanceId">Configured agent instance that carries the environment, or null.</param>
+internal sealed record ResumeExecutionRequest(
+    string AgentAdapterId,
+    string? AgentInstanceId = null);
 
 /// <param name="TargetAgentAdapterId">Agent the execution is handed to.</param>
 internal sealed record HandoffExecutionRequest(string TargetAgentAdapterId);

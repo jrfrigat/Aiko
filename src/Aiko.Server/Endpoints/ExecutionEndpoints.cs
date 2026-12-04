@@ -1,3 +1,4 @@
+using Aiko.Application.Agents;
 using Aiko.Application.Contracts;
 using Aiko.Domain.Cards;
 using Aiko.Domain.Execution;
@@ -66,7 +67,7 @@ internal static class ExecutionEndpoints
                 string cardId,
                 StartExecutionRequest request,
                 ICardBlockers blockers,
-                IExecutionCoordinator executions,
+                IExecutionLaunchService launches,
                 CancellationToken cancellationToken) =>
             {
                 if (string.IsNullOrWhiteSpace(request.StageId) || string.IsNullOrWhiteSpace(request.AgentAdapterId))
@@ -86,20 +87,27 @@ internal static class ExecutionEndpoints
                         throw new InvalidOperationException(refusal);
                     }
 
-                    return await executions.StartAsync(
+                    return await launches.StartAsync(
                         card,
                         request.StageId,
                         request.AgentAdapterId,
-                        null,
+                        request.AgentInstanceId,
                         cancellationToken);
                 });
             });
+        app.MapPost(
+            "/api/v1/projects/{projectId}/executions/{executionId}/launch",
+            async (
+                string executionId,
+                IExecutionLaunchService launches,
+                CancellationToken cancellationToken) =>
+                await RunAsync(async () => await launches.LaunchAsync(executionId, cancellationToken)));
         app.MapPost(
             "/api/v1/projects/{projectId}/executions/{executionId}/pause",
             async (
                 string executionId,
                 PauseExecutionRequest request,
-                IExecutionCoordinator executions,
+                IExecutionLaunchService launches,
                 CancellationToken cancellationToken) =>
             {
                 if (string.IsNullOrWhiteSpace(request.Reason))
@@ -108,14 +116,14 @@ internal static class ExecutionEndpoints
                 }
 
                 return await RunAsync(async () =>
-                    await executions.PauseAsync(executionId, request.Reason, cancellationToken));
+                    await launches.PauseAsync(executionId, request.Reason, cancellationToken));
             });
         app.MapPost(
             "/api/v1/projects/{projectId}/executions/{executionId}/resume",
             async (
                 string executionId,
                 ResumeExecutionRequest request,
-                IExecutionCoordinator executions,
+                IExecutionLaunchService launches,
                 CancellationToken cancellationToken) =>
             {
                 if (string.IsNullOrWhiteSpace(request.AgentAdapterId))
@@ -123,8 +131,11 @@ internal static class ExecutionEndpoints
                     return Results.BadRequest(new ErrorResponse("An agent is required to resume."));
                 }
 
-                return await RunAsync(async () =>
-                    await executions.ResumeAsync(executionId, request.AgentAdapterId, cancellationToken));
+                return await RunAsync(async () => await launches.ResumeAsync(
+                    executionId,
+                    request.AgentAdapterId,
+                    request.AgentInstanceId,
+                    cancellationToken));
             });
         app.MapPost(
             "/api/v1/projects/{projectId}/executions/{executionId}/handoff",
@@ -161,13 +172,12 @@ internal static class ExecutionEndpoints
             async (
                 string executionId,
                 CancelExecutionRequest request,
-                IExecutionCoordinator executions,
+                IExecutionLaunchService launches,
                 CancellationToken cancellationToken) =>
-                // There is no CancelAsync: a cancelled agent attempt is what moves the execution to Cancelled,
-                // so this path reports that state rather than inventing a second way to stop a run.
-                await RunAsync(async () => await executions.ReportAgentStateAsync(
+                // The launch service stops the process first; a cancelled agent attempt is what moves the
+                // execution to Cancelled, so there is no second way to stop a run.
+                await RunAsync(async () => await launches.CancelAsync(
                     executionId,
-                    AgentAttemptState.Cancelled,
                     string.IsNullOrWhiteSpace(request.Reason) ? "Cancelled by the user." : request.Reason,
                     cancellationToken)));
         app.MapPost(

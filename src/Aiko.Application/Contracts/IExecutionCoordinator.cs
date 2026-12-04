@@ -121,6 +121,16 @@ public interface IExecutionCoordinator
         string agentAdapterId,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Resumes a paused or waiting execution with a new attempt of the given configured instance, so a
+    /// relaunched agent keeps the environment the instance carries.
+    /// </summary>
+    ValueTask<StageExecution> ResumeAsync(
+        string executionId,
+        string agentAdapterId,
+        string? agentInstanceId,
+        CancellationToken cancellationToken);
+
     /// <summary>Reports the state of the current agent attempt (rate-limited included) and synchronizes the
     /// execution state with it.</summary>
     ValueTask<StageExecution> ReportAgentStateAsync(

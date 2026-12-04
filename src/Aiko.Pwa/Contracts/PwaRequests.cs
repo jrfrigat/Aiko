@@ -233,13 +233,18 @@ internal sealed record PairCodeResponse(string Code);
 /// Starting a stage of a card: the stage to work and the agent that takes it. The daemon decides whether the
 /// card may start at all - a card another card blocks is refused, and the refusal is what the page shows.
 /// </summary>
-internal sealed record StartStageRequest(string StageId, string AgentAdapterId);
+internal sealed record StartStageRequest(
+    string StageId,
+    string AgentAdapterId,
+    string? AgentInstanceId = null);
 
 /// <summary>Pausing a run, with the reason whoever picks it up will read.</summary>
 internal sealed record PauseExecutionRequest(string Reason);
 
 /// <summary>Resuming a run with the agent that continues it.</summary>
-internal sealed record ResumeExecutionRequest(string AgentAdapterId);
+internal sealed record ResumeExecutionRequest(
+    string AgentAdapterId,
+    string? AgentInstanceId = null);
 
 /// <summary>Handing a run to another agent.</summary>
 internal sealed record HandoffExecutionRequest(string TargetAgentAdapterId);

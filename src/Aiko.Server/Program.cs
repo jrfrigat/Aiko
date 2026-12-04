@@ -130,6 +130,9 @@ builder.Services.AddSingleton<IAikoEventStore, SqliteAikoEventStore>();
 builder.Services.AddSingleton<EventJournalRetention>();
 builder.Services.AddSingleton<IExecutionCoordinator, SqliteExecutionCoordinator>();
 builder.Services.AddSingleton<IExecutionLogStore, SqliteExecutionLogStore>();
+builder.Services.AddSingleton<AgentLaunchRegistry>();
+builder.Services.AddSingleton<IAgentProcessRunner, AcpAgentProcessRunner>();
+builder.Services.AddSingleton<IExecutionLaunchService, ExecutionLaunchService>();
 builder.Services.AddSingleton<IActivityReport, SqliteActivityReport>();
 // Every built-in adapter, taken from the one list Aiko keeps of them: an adapter added there is offered
 // by the daemon, the CLI and the installer at once, instead of landing in one host and missing its

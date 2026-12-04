@@ -714,6 +714,14 @@ public sealed class SqliteExecutionCoordinator(
     public ValueTask<StageExecution> ResumeAsync(
         string executionId,
         string agentAdapterId,
+        CancellationToken cancellationToken) =>
+        ResumeAsync(executionId, agentAdapterId, null, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<StageExecution> ResumeAsync(
+        string executionId,
+        string agentAdapterId,
+        string? agentInstanceId,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(agentAdapterId);
@@ -740,7 +748,8 @@ public sealed class SqliteExecutionCoordinator(
                     AgentAttemptState.Running,
                     now,
                     null,
-                    null));
+                    null,
+                    agentInstanceId));
                 return ValueTask.FromResult(execution with
                 {
                     Attempts = attempts,
