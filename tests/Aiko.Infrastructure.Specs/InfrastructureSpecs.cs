@@ -4318,7 +4318,30 @@ public class InfrastructureSpecs
 
             if (Directory.Exists(normalizedRoot))
             {
-                Directory.Delete(normalizedRoot, true);
+                await DeleteWhenReleasedAsync(normalizedRoot);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Deletes a spec's temporary tree once its SQLite files are released. A launch-service spec returns as
+    /// soon as it observes the state its monitor writes, and that monitor may still be closing its connection;
+    /// on Windows the delete then meets a file that is briefly in use. The retry only waits for the cleanup -
+    /// it cannot turn a failed assertion green.
+    /// </summary>
+    private static async Task DeleteWhenReleasedAsync(string path)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(path, true);
+                return;
+            }
+            catch (IOException) when (attempt < 20)
+            {
+                await Task.Delay(50);
+                SqliteConnection.ClearAllPools();
             }
         }
     }

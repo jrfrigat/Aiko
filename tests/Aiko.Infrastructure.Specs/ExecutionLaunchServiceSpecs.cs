@@ -221,6 +221,37 @@ public sealed class ExecutionLaunchServiceSpecs
         });
     }
 
+    [Fact]
+    public async Task Starting_a_stage_whose_agent_is_already_running_returns_the_same_run()
+    {
+        await InfrastructureSpecs.WithInitializedProjectAsync(async context =>
+        {
+            var settings = await SaveModeAsync(context, AgentLaunchMode.Automatic);
+            var pending = new TaskCompletionSource<AgentRunResult>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var runner = new FakeRunner { Pending = pending };
+            var service = CreateService(context, settings, new FakeAgentConfigs(Agent(null)), runner);
+            var card = await SaveCardAsync(context);
+
+            var first = await service.StartAsync(
+                card.Reference,
+                "implementation",
+                "claude-code",
+                "claude-ds",
+                CancellationToken.None);
+            var again = await service.StartAsync(
+                card.Reference,
+                "implementation",
+                "claude-code",
+                "claude-ds",
+                CancellationToken.None);
+
+            Assert.Equal(first.Id, again.Id);
+            Assert.Single(runner.Started);
+            Assert.Single(again.Attempts);
+        });
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         for (var attempt = 0; attempt < 100; attempt++)
@@ -336,6 +367,8 @@ public sealed class ExecutionLaunchServiceSpecs
 
     private sealed class FakeRunner : IAgentProcessRunner
     {
+        private readonly HashSet<string> running = new(StringComparer.Ordinal);
+
         public List<AgentRunRequest> Started { get; } = [];
 
         public List<string> Stopped { get; } = [];
@@ -349,6 +382,7 @@ public sealed class ExecutionLaunchServiceSpecs
             CancellationToken cancellationToken)
         {
             Started.Add(request);
+            running.Add(request.ExecutionId);
             var completion = Pending?.Task
                 ?? (RateLimitFirst && Started.Count == 1
                     ? Task.FromResult(new AgentRunResult(
@@ -361,6 +395,11 @@ public sealed class ExecutionLaunchServiceSpecs
                         0,
                         "done",
                         "session")));
+            _ = completion.ContinueWith(
+                _ => running.Remove(request.ExecutionId),
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
             return ValueTask.FromResult(new AgentRunHandle(request.ExecutionId, completion));
         }
 
@@ -370,9 +409,10 @@ public sealed class ExecutionLaunchServiceSpecs
             CancellationToken cancellationToken)
         {
             Stopped.Add(executionId);
+            running.Remove(executionId);
             return ValueTask.CompletedTask;
         }
 
-        public bool IsRunning(string executionId) => false;
+        public bool IsRunning(string executionId) => running.Contains(executionId);
     }
 }

@@ -34,4 +34,14 @@ public sealed record EffectiveAgentConfig(
     /// <summary>True when a command can be handed to the agent without waiting for a claim.</summary>
     public bool CanDispatchDirectly =>
         Transport != AgentTransport.Command && SupportedTransports.Contains(Transport);
+
+    /// <summary>
+    /// True when Aiko can start this agent itself: the ACP transport is chosen and supported, and its
+    /// launcher is configured. The check is the one every caller means by "launchable", so it lives with
+    /// the configuration rather than being written out again at each start path.
+    /// </summary>
+    public bool CanLaunchAcp =>
+        Transport == AgentTransport.Acp &&
+        SupportedTransports.Contains(AgentTransport.Acp) &&
+        Acp?.Executable is { Length: > 0 };
 }

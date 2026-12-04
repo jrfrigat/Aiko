@@ -934,8 +934,9 @@ internal static class AgentTemplates
         reference is recorded so that no agent has to guess where the neighbour's documentation lives. When a
         request belongs to a linked project, file it there with
         aiko_create_card_in_project and pass originProjectId and originCardId so the receiving card remembers
-        where it came from - and read that project's context first, because its card types, its stages and its
-        rules are its own.
+        where it came from; then start it there with aiko_start_linked_stage, which applies the link and this
+        project's cross-project policy - and read that project's context first, because its card types, its
+        stages and its rules are its own.
         """;
 
     /// <summary>
@@ -964,6 +965,8 @@ internal static class AgentTemplates
         returning to its parent, and still stops on a question to the user, a failure or a forbidden action.
         A project linked to this one is read with aiko_list_links: before you reach for something the neighbour
         owns, read the reference its entry names rather than inferring it from a package installed here.
+        Work that belongs to a neighbour is filed with aiko_create_card_in_project and started there with
+        aiko_start_linked_stage.
         Produce the stage's artifacts and keep card
         status, progress, scope changes, actual changed files and agent handoffs synchronized.
         """;

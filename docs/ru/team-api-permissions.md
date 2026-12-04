@@ -200,6 +200,7 @@ Relay-поверхность после блока — планируемая и
 | `aiko_resume_execution` | `contributor` | execution, попытка | 401/403/404 |
 | `aiko_save_card_artifact` | `contributor` | карточка, артефакт | 401/403/404 |
 | `aiko_start_stage` | `contributor` | карточка, этап, блокировки | 401/403/404 |
+| `aiko_start_linked_stage` | `contributor` | оба проекта, связь, policy | 401/403/404 |
 | `aiko_store_memory` | `contributor` | память проекта | 401/403/404 |
 | `aiko_take_card` | `contributor` | доступные проекты | 401/403/404 |
 | `aiko_unlink_cards` | `contributor` | связь, оба проекта | 401/403/404 |

@@ -378,7 +378,8 @@ internal sealed class ProjectContextTools(
         builder.AppendLine();
         builder.AppendLine(
             "Work that belongs to one of these projects is filed there with aiko_create_card_in_project, passing "
-            + "originProjectId and originCardId. Read that project's own context first - its card types, its "
+            + "originProjectId and originCardId, and started there on this project's request with "
+            + "aiko_start_linked_stage. Read that project's own context first - its card types, its "
             + "stages and its rules are its own - and keep each link's description in front of you: it says when "
             + "the neighbour is the right place for a piece of work and when it is not.");
         builder.AppendLine();

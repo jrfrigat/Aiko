@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol.Server;
+using Aiko.Application.Agents;
 using Aiko.Application.Cards;
 using Aiko.Application.Contracts;
 using Aiko.Application.Releases;
@@ -18,7 +19,7 @@ namespace Aiko.Server.Mcp;
 
 /// <summary>
 /// MCP tools for cards and their relations: listing, reading, creating,
-/// updating, taking and linking.
+/// updating, taking, linking and starting work in a linked project.
 /// </summary>
 [McpServerToolType]
 internal sealed class CardTools(
@@ -32,6 +33,8 @@ internal sealed class CardTools(
     ICardBlockers blockers,
     ICardArtifactStore artifacts,
     IExecutionCoordinator executions,
+    IExecutionLaunchService launches,
+    IAgentConfigService agents,
     IAppSettingsService settings,
     IIdempotencyStore idempotency,
     ReleasePlanInflow releasePlanInflow) : ProjectToolBase(httpContextAccessor, projects, idempotency)
@@ -664,6 +667,114 @@ internal sealed class CardTools(
         return CardAnswer.For(updated, fullCard == true, "reference", "revision");
     }
 
+    [McpServerTool(Name = "aiko_start_linked_stage", Title = "Start a stage in a linked project")]
+    [Description(
+        "Starts a stage of a card in a linked project, so work found here runs where it belongs. The current "
+        + "project must link to the target, and the current project's cross-project policy decides: deny "
+        + "refuses, ask needs userConfirmed=true, allow starts. The target project's launch mode applies - the "
+        + "agent starts only when that project says automatic, and waits for the user when it says so. Name "
+        + "agentInstanceId to run a configured instance there; left out, the stage's default adapter, or the "
+        + "first enabled instance, is used. The target card's feed records where the request came from.")]
+    public async Task<string> StartLinkedStageAsync(
+        [Description("Target project id or handle.")]
+        string projectId,
+        [Description("Card id in the target project.")]
+        string cardId,
+        [Description("Stage id to run; left out, the stage the card is in now.")]
+        string? stageId = null,
+        [Description("Agent adapter id in the target project; left out, the stage's default adapter.")]
+        string? agentAdapterId = null,
+        [Description("Configured agent instance id in the target project, when the agent runs as one.")]
+        string? agentInstanceId = null,
+        [Description(
+            "Set true only after the user agreed to the run, when the current project's policy is 'ask'.")]
+        bool userConfirmed = false,
+        [Description("The card in this project the request came from, recorded on the target's feed.")]
+        string? originCardId = null,
+        [Description(
+            "The adapter that asked for the run, recorded on the target's feed; left out, 'agent'.")]
+        string? requestedBy = null,
+        [Description(
+            "Idempotency key for this call. Pass the same value when repeating a call whose answer was lost: "
+            + "the repeat then returns the first answer instead of starting the run again.")]
+        string? requestId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(cardId);
+        await using var call = await BeginCallAsync("aiko_start_linked_stage", requestId, cancellationToken);
+        if (call.Remembered is { } remembered)
+        {
+            return remembered;
+        }
+
+        var (current, target, cross) = await ResolveTargetAsync(projectId, cancellationToken);
+        if (!cross)
+        {
+            throw new InvalidOperationException(
+                $"'{target.Handle}' is the current project: start a stage here with aiko_start_stage.");
+        }
+
+        await EnsureCrossProjectWriteAsync(current, target, userConfirmed, cancellationToken);
+
+        var reference = new CardReference(target.Id, cardId.Trim());
+        var card = await cards.FindAsync(reference, cancellationToken)
+            ?? throw new KeyNotFoundException(
+                $"Card '{cardId}' was not found in project {target.Handle}.");
+        var blockedBy = await blockers.UnfinishedAsync(reference, cancellationToken);
+        if (CardBlocking.RefuseStart(card.Reference.CardId, blockedBy) is { } refusal)
+        {
+            throw new InvalidOperationException(refusal);
+        }
+
+        var stage = string.IsNullOrWhiteSpace(stageId) ? card.StageId : stageId.Trim();
+        var stageDefinition = await FindStageAsync(target.Id, card.WorkflowId, stage, cancellationToken);
+        if (stageDefinition is null)
+        {
+            throw new ArgumentException(
+                $"'{stage}' is not a stage of the '{card.WorkflowId}' pipeline card "
+                + $"'{card.Reference.CardId}' follows in project {target.Handle}.",
+                nameof(stageId));
+        }
+
+        // The note in the target's feed says which of the three outcomes happened, and it is the note -
+        // not a second record - that lets a later reader see where the request came from.
+        var mode = stageDefinition.AgentLaunchMode
+            ?? (await settings.GetEffectiveLaunchAsync(target.Id, cancellationToken)).AgentLaunchMode;
+        var agent = await ResolveLinkedAgentAsync(
+            target,
+            stageDefinition,
+            agentAdapterId,
+            agentInstanceId,
+            mode,
+            cancellationToken);
+        var execution = await launches.StartAsync(
+            reference,
+            stage,
+            agent.AdapterId ?? agent.Id,
+            agent.Id,
+            cancellationToken);
+
+        var updated = await cards.FindAsync(reference, cancellationToken);
+        var answer = JsonNode.Parse(SerializeExecution(execution))!.AsObject();
+        answer["cardRevision"] = updated?.Revision;
+        answer["cardStageId"] = updated?.StageId;
+        var serialized = answer.ToJsonString();
+
+        await RecordLinkedStartAsync(
+            reference,
+            current,
+            execution,
+            agent,
+            mode,
+            originCardId,
+            requestedBy,
+            cancellationToken);
+
+        await call.RememberAsync(serialized, cancellationToken);
+        return serialized;
+    }
+
     [McpServerTool(Name = "aiko_add_comment", Title = "Comment on an Aiko card")]
     [Description(
         "Appends a note to a card's discussion, which is the feed its page shows. Post the outcome of a stage "
@@ -824,6 +935,172 @@ internal sealed class CardTools(
                     + "again with userConfirmed=true.");
         }
     }
+
+    /// <summary>
+    /// The stage a linked start names in the card's own pipeline, or null when the workflow does not have it.
+    /// </summary>
+    private async ValueTask<StageDefinition?> FindStageAsync(
+        string projectId,
+        string workflowId,
+        string stageId,
+        CancellationToken cancellationToken)
+    {
+        var definition = await definitions.ReadAsync(projectId, cancellationToken);
+        var workflow = definition.Workflows.FirstOrDefault(candidate =>
+            StringComparer.Ordinal.Equals(candidate.Id, workflowId));
+        return workflow?.Stages.FirstOrDefault(candidate =>
+            StringComparer.Ordinal.Equals(candidate.Id, stageId));
+    }
+
+    /// <summary>
+    /// Chooses the agent a linked start runs with in the target project: the named instance, the named
+    /// adapter's first enabled instance, the stage's default adapter, or the project's first enabled
+    /// instance. An automatic or confirming project prefers an agent Aiko can start over ACP.
+    /// </summary>
+    private async ValueTask<EffectiveAgentConfig> ResolveLinkedAgentAsync(
+        RegisteredProject target,
+        StageDefinition stage,
+        string? agentAdapterId,
+        string? agentInstanceId,
+        AgentLaunchMode mode,
+        CancellationToken cancellationToken)
+    {
+        EffectiveAgentConfig? agent;
+        if (!string.IsNullOrWhiteSpace(agentInstanceId))
+        {
+            agent = await agents.GetEffectiveAsync(target.Id, agentInstanceId.Trim(), cancellationToken);
+            if (!string.IsNullOrWhiteSpace(agentAdapterId) && !MatchesAdapter(agent, agentAdapterId.Trim()))
+            {
+                throw new ArgumentException(
+                    $"Instance '{agent.Id}' belongs to adapter '{agent.AdapterId ?? agent.Id}', not "
+                    + $"'{agentAdapterId.Trim()}'.",
+                    nameof(agentAdapterId));
+            }
+        }
+        else
+        {
+            var candidates = (await agents.ListEffectiveAsync(target.Id, cancellationToken))
+                .Where(candidate => candidate.Enabled)
+                .ToArray();
+            var wanted = string.IsNullOrWhiteSpace(agentAdapterId)
+                ? stage.DefaultAgentAdapterId
+                : agentAdapterId.Trim();
+            agent = wanted is null
+                ? ChooseAgent(candidates, mode)
+                : ChooseAgent(
+                    [.. candidates.Where(candidate => MatchesAdapter(candidate, wanted))],
+                    mode);
+            if (agent is null && wanted is not null)
+            {
+                throw new InvalidOperationException(
+                    $"Project {target.Handle} has no enabled agent configuration for '{wanted}'.");
+            }
+        }
+
+        if (agent is null)
+        {
+            throw new InvalidOperationException(
+                $"Project {target.Handle} has no enabled agent to run stage '{stage.Id}': name one with "
+                + "agentAdapterId or agentInstanceId.");
+        }
+
+        if (!agent.Enabled)
+        {
+            throw new InvalidOperationException(
+                $"Agent '{agent.Id}' is disabled in project {target.Handle}.");
+        }
+
+        var adapterId = agent.AdapterId ?? agent.Id;
+        if (!stage.Allows(adapterId))
+        {
+            var allowed = stage.AllowedAgents
+                .Prepend(stage.DefaultAgentAdapterId)
+                .Where(candidate => !string.IsNullOrWhiteSpace(candidate))
+                .Distinct(StringComparer.Ordinal);
+            throw new InvalidOperationException(
+                $"stage '{stage.Id}' is run by {string.Join(", ", allowed)} only, so '{adapterId}' cannot "
+                + "start it. Name one of them, or change the stage's agents in the workflow.");
+        }
+
+        return agent;
+    }
+
+    /// <summary>
+    /// The highest-priority candidate, preferring one Aiko can start when the run is not manual. A project
+    /// whose agents cannot be started still falls back to its configured one, so the refusal comes from the
+    /// launch service with the mode in it.
+    /// </summary>
+    private static EffectiveAgentConfig? ChooseAgent(
+        IReadOnlyList<EffectiveAgentConfig> candidates,
+        AgentLaunchMode mode)
+    {
+        IReadOnlyList<EffectiveAgentConfig> preferred = mode is AgentLaunchMode.Manual
+            ? candidates
+            : [.. candidates.Where(candidate => candidate.CanLaunchAcp)];
+        return (preferred.Count > 0 ? preferred : candidates)
+            .OrderByDescending(candidate => candidate.Priority)
+            .ThenBy(candidate => candidate.Id, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+    }
+
+    private static bool MatchesAdapter(EffectiveAgentConfig agent, string adapterId) =>
+        StringComparer.OrdinalIgnoreCase.Equals(agent.AdapterId, adapterId) ||
+        StringComparer.OrdinalIgnoreCase.Equals(agent.Id, adapterId);
+
+    /// <summary>
+    /// Leaves the provenance of a linked start in the target card's feed, with the project and agent that
+    /// asked for it. Best effort after the run is open: a feed that cannot take the note must not turn a
+    /// start into a failure the caller would retry.
+    /// </summary>
+    private async ValueTask RecordLinkedStartAsync(
+        CardReference reference,
+        RegisteredProject source,
+        StageExecution execution,
+        EffectiveAgentConfig agent,
+        AgentLaunchMode mode,
+        string? originCardId,
+        string? requestedBy,
+        CancellationToken cancellationToken)
+    {
+        var attempt = execution.CurrentAttempt;
+        var agentName = attempt?.AgentInstanceId is { Length: > 0 } instance &&
+                        !StringComparer.OrdinalIgnoreCase.Equals(instance, agent.Id)
+            ? instance
+            : Display(agent);
+        var job = execution.State switch
+        {
+            StageExecutionState.WaitingForUser =>
+                $"opened a run for {agentName} that waits for the user's confirmation",
+            _ when mode is AgentLaunchMode.Automatic => $"started {agentName}",
+            _ => $"recorded the run for {agentName}; this project's launch mode is manual"
+        };
+        var originNote = string.IsNullOrWhiteSpace(originCardId)
+            ? $"project {source.Handle}"
+            : $"project {source.Handle}, card {originCardId.Trim()}";
+        var body =
+            $"Aiko {job} for stage '{execution.StageId}' at the request of {originNote}. "
+            + $"Execution {execution.Id} is {execution.State}.";
+        try
+        {
+            await discussion.AppendAsync(
+                reference,
+                string.IsNullOrWhiteSpace(requestedBy) ? "agent" : requestedBy.Trim(),
+                body,
+                new CardOrigin(
+                    source.Id,
+                    string.IsNullOrWhiteSpace(originCardId) ? null : originCardId.Trim(),
+                    string.IsNullOrWhiteSpace(requestedBy) ? null : requestedBy.Trim(),
+                    DateTimeOffset.UtcNow),
+                cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The run is already open; see the summary.
+        }
+    }
+
+    private static string Display(EffectiveAgentConfig agent) =>
+        agent.DisplayName is { Length: > 0 } name ? name : agent.Id;
 
     /// <summary>
     /// Reads the estimate's <c>criterionId=score</c> entries into the dictionary a card stores, or null when

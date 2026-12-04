@@ -48,7 +48,12 @@ public class ToolAnswerBudgetSpecs(AikoServerFixture fixture, ITestOutputHelper 
     /// The tool list is read at the start of every session, before the agent has asked anything, so every
     /// description is paid for every time. A budget here keeps the other surface of the epic from growing back.
     /// </summary>
-    private const int AToolList = 12_000;
+    /// <remarks>
+    /// Raised from 12 000 when the linked-project start became a tool of its own: a cross-project run has a
+    /// different gate - link and sender policy - from a local start, and folding both into one description
+    /// costs the reader more than the separate tool does. The rest of the surface is unchanged.
+    /// </remarks>
+    private const int AToolList = 13_000;
 
     [Fact]
     public async Task A_created_card_is_listed_without_carrying_what_it_was_asked_to_do()

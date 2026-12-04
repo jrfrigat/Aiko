@@ -200,6 +200,7 @@ delegate for the tool's project.
 | `aiko_resume_execution` | `contributor` | execution, attempt | 401/403/404 |
 | `aiko_save_card_artifact` | `contributor` | card, artifact | 401/403/404 |
 | `aiko_start_stage` | `contributor` | card, stage, blockers | 401/403/404 |
+| `aiko_start_linked_stage` | `contributor` | both projects, link, policy | 401/403/404 |
 | `aiko_store_memory` | `contributor` | project memory | 401/403/404 |
 | `aiko_take_card` | `contributor` | accessible projects | 401/403/404 |
 | `aiko_unlink_cards` | `contributor` | relation, both projects | 401/403/404 |

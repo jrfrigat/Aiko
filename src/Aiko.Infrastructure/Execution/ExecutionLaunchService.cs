@@ -42,6 +42,20 @@ public sealed class ExecutionLaunchService(
         var sourceCard = await cards.FindAsync(reference, cancellationToken)
             ?? throw new KeyNotFoundException($"Unknown card: {project.Id}/{card.CardId}");
 
+        // A start of a stage that is already being worked is the same run, not a second one: the live
+        // process is the answer. Without this, a repeated request continues the execution with a new
+        // attempt and then loses the process slot to the agent that is already working, which used to
+        // report the live run as failed.
+        var active = (await executions.ListAsync(reference, cancellationToken))
+            .FirstOrDefault(candidate =>
+                StringComparer.Ordinal.Equals(candidate.StageId, stageId) &&
+                candidate.State is not (StageExecutionState.Completed or StageExecutionState.Cancelled) &&
+                runner.IsRunning(candidate.Id));
+        if (active is not null)
+        {
+            return active;
+        }
+
         var mode = await ResolveModeAsync(
             project.Id,
             sourceCard.WorkflowId,
@@ -52,7 +66,7 @@ public sealed class ExecutionLaunchService(
             agentAdapterId,
             agentInstanceId,
             cancellationToken);
-        if (mode is not AgentLaunchMode.Manual && (agent is null || !IsLaunchable(agent)))
+        if (mode is not AgentLaunchMode.Manual && (agent is null || !agent.CanLaunchAcp))
         {
             throw new InvalidOperationException(
                 $"Agent '{agentAdapterId}' cannot be started directly: choose an ACP instance with an " +
@@ -107,7 +121,7 @@ public sealed class ExecutionLaunchService(
             attempt.AgentAdapterId,
             attempt.AgentInstanceId,
             cancellationToken);
-        if (agent is null || !IsLaunchable(agent))
+        if (agent is null || !agent.CanLaunchAcp)
         {
             throw new InvalidOperationException(
                 $"Agent '{attempt.AgentAdapterId}' cannot be started directly: choose an ACP instance with " +
@@ -156,7 +170,7 @@ public sealed class ExecutionLaunchService(
                 sourceCard.WorkflowId,
                 resumed.StageId,
                 cancellationToken);
-        if (mode is not AgentLaunchMode.Manual && agent is not null && IsLaunchable(agent))
+        if (mode is not AgentLaunchMode.Manual && agent is not null && agent.CanLaunchAcp)
         {
             return await StartRunnerAsync(resumed, agent, cancellationToken);
         }
@@ -213,6 +227,13 @@ public sealed class ExecutionLaunchService(
         }
         catch (Exception exception)
         {
+            if (runner.IsRunning(execution.Id))
+            {
+                // Another start of the same run took the process slot between the check and this call:
+                // the run is already being worked, and reporting a failure would park it for no reason.
+                return execution;
+            }
+
             return await executions.ReportAgentStateAsync(
                 execution.Id,
                 AgentAttemptState.Failed,
@@ -329,7 +350,7 @@ public sealed class ExecutionLaunchService(
 
         var candidates = await agents.ListEffectiveAsync(execution.Card.ProjectId, cancellationToken);
         return candidates
-            .Where(candidate => candidate.Enabled && IsLaunchable(candidate))
+            .Where(candidate => candidate.Enabled && candidate.CanLaunchAcp)
             .Where(candidate => stage?.Allows(candidate.AdapterId ?? candidate.Id) ?? true)
             .Where(candidate => !attempted.Contains(candidate.Id))
             .OrderByDescending(candidate => candidate.Priority)
@@ -390,11 +411,6 @@ public sealed class ExecutionLaunchService(
             .ThenBy(candidate => candidate.Id, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault();
     }
-
-    private static bool IsLaunchable(EffectiveAgentConfig agent) =>
-        agent.Transport is AgentTransport.Acp &&
-        agent.SupportedTransports.Contains(AgentTransport.Acp) &&
-        agent.Acp?.Executable is { Length: > 0 };
 
     private static string Display(EffectiveAgentConfig? agent) =>
         agent?.DisplayName is { Length: > 0 } name ? name : agent?.Id ?? "agent";

@@ -29,6 +29,7 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
         "aiko_add_comment",
         "aiko_list_comments",
         "aiko_start_stage",
+        "aiko_start_linked_stage",
         "aiko_report_progress",
         "aiko_request_scope_expansion",
         "aiko_complete_stage",
@@ -76,6 +77,33 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
         var transport = new HttpClientTransport(new HttpClientTransportOptions
         {
             Endpoint = fixture.McpEndpoint,
+            TransportMode = HttpTransportMode.StreamableHttp
+        });
+
+        return await McpTestClient.CreateAsync(transport, cancellationToken: CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Connects to one project's own MCP endpoint, so a tool call carries that project as its source even when
+    /// the target is a neighbour. The fixture's client is bound to its own project and cannot play that part.
+    /// </summary>
+    private async Task<McpClient> ConnectToProjectAsync(string projectId)
+    {
+        var transport = new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri($"{fixture.BaseUrl}mcp/projects/{projectId}"),
+            TransportMode = HttpTransportMode.StreamableHttp
+        });
+
+        return await McpTestClient.CreateAsync(transport, cancellationToken: CancellationToken.None);
+    }
+
+    /// <summary>Connects to the daemon-level endpoint, where projects are registered and linked.</summary>
+    private async Task<McpClient> ConnectDaemonAsync()
+    {
+        var transport = new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = new Uri($"{fixture.BaseUrl}mcp"),
             TransportMode = HttpTransportMode.StreamableHttp
         });
 
@@ -161,6 +189,123 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
         }));
         document["crossProject"] = replacement.RootElement.Clone();
         await File.WriteAllTextAsync(path, JsonSerializer.Serialize(document));
+    }
+
+    /// <summary>Replaces the launch section of a project's settings, leaving every other section as it stands.</summary>
+    private static async Task SetLaunchModeAsync(string root, string mode)
+    {
+        var path = Path.Combine(root, ".aiko", "settings.json");
+        var document = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        if (File.Exists(path))
+        {
+            using var existing = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+            foreach (var property in existing.RootElement.EnumerateObject())
+            {
+                document[property.Name] = property.Value.Clone();
+            }
+        }
+
+        using var replacement = JsonDocument.Parse(
+            JsonSerializer.Serialize(new { agentLaunchMode = mode }));
+        document["launch"] = replacement.RootElement.Clone();
+        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(document));
+    }
+
+    /// <summary>
+    /// Registers a source and a target project and links the first to the second. The pair is a throwaway:
+    /// the specs that use it need a boundary, not the fixture's own project.
+    /// </summary>
+    private async Task<(string SourceId, string SourceRoot, string TargetId, string TargetRoot)> CreateLinkedPairAsync(
+        McpClient daemon,
+        string sourceName,
+        string targetName)
+    {
+        var (sourceId, sourceRoot) = await InitProjectAsync(daemon, sourceName);
+        var (targetId, targetRoot) = await InitProjectAsync(daemon, targetName);
+        var link = await daemon.CallToolAsync(
+            "aiko_link_project",
+            new Dictionary<string, object?>
+            {
+                ["projectId"] = sourceId,
+                ["targetProjectId"] = targetId,
+                ["description"] = "Runs the work this project asks for."
+            },
+            cancellationToken: CancellationToken.None);
+        Assert.False(link.IsError == true, FirstText(link));
+        return (sourceId, sourceRoot, targetId, targetRoot);
+    }
+
+    private static async Task CreateTargetCardAsync(McpClient daemon, string targetId, string cardId)
+    {
+        var created = await daemon.CallToolAsync(
+            "aiko_create_card_in_project",
+            new Dictionary<string, object?>
+            {
+                ["projectId"] = targetId,
+                ["cardId"] = cardId,
+                ["kind"] = "task",
+                ["title"] = cardId,
+                ["workflowId"] = "task",
+                ["ownPriority"] = 1
+            },
+            cancellationToken: CancellationToken.None);
+        Assert.False(created.IsError == true, FirstText(created));
+    }
+
+    private static async Task<CallToolResult> StartLinkedStageAsync(
+        McpClient source,
+        string targetId,
+        string cardId,
+        bool userConfirmed = false,
+        string? agentAdapterId = null,
+        string? agentInstanceId = null,
+        string? stageId = null)
+    {
+        var arguments = new Dictionary<string, object?>
+        {
+            ["projectId"] = targetId,
+            ["cardId"] = cardId,
+            ["originCardId"] = "TASK-SOURCE",
+            ["requestedBy"] = "cline"
+        };
+        if (userConfirmed)
+        {
+            arguments["userConfirmed"] = true;
+        }
+
+        if (agentAdapterId is not null)
+        {
+            arguments["agentAdapterId"] = agentAdapterId;
+        }
+
+        if (agentInstanceId is not null)
+        {
+            arguments["agentInstanceId"] = agentInstanceId;
+        }
+
+        if (stageId is not null)
+        {
+            arguments["stageId"] = stageId;
+        }
+
+        return await source.CallToolAsync(
+            "aiko_start_linked_stage",
+            arguments,
+            cancellationToken: CancellationToken.None);
+    }
+
+    /// <summary>Frees the target project's run slot after a linked start a spec only needed to observe.</summary>
+    private static async Task PauseLinkedRunAsync(McpClient target, string executionId)
+    {
+        var paused = await target.CallToolAsync(
+            "aiko_pause_execution",
+            new Dictionary<string, object?>
+            {
+                ["executionId"] = executionId,
+                ["reason"] = "spec cleanup"
+            },
+            cancellationToken: CancellationToken.None);
+        Assert.False(paused.IsError == true, FirstText(paused));
     }
 
     /// <summary>Creates a card in the fixture's project on behalf of <paramref name="originProjectId"/>.</summary>
@@ -2083,6 +2228,188 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
                 item.GetProperty("type").GetString(),
                 "cross-project.card-created",
                 StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_linked_start_follows_the_senders_policy_and_records_its_origin()
+    {
+        await using var daemon = await ConnectDaemonAsync();
+        var (sourceId, sourceRoot, targetId, _) = await CreateLinkedPairAsync(
+            daemon,
+            "Linked launch source",
+            "Linked launch target");
+        foreach (var cardId in new[]
+                 {
+                     "TASK-LINKED-DENY",
+                     "TASK-LINKED-ASK",
+                     "TASK-LINKED-CONFIRM",
+                     "TASK-LINKED-ALLOW"
+                 })
+        {
+            await CreateTargetCardAsync(daemon, targetId, cardId);
+        }
+
+        await using var source = await ConnectToProjectAsync(sourceId);
+        await using var target = await ConnectToProjectAsync(targetId);
+
+        // Silence denies: the sending project has not agreed to hand its work over.
+        var denied = await StartLinkedStageAsync(source, targetId, "TASK-LINKED-DENY");
+        Assert.True(denied.IsError);
+        Assert.Contains("denied", FirstText(denied), StringComparison.Ordinal);
+
+        // Ask refuses until the caller carries the user's word.
+        await SetCrossProjectPolicyAsync(sourceRoot, "Ask", targets: null);
+        var asked = await StartLinkedStageAsync(source, targetId, "TASK-LINKED-ASK");
+        Assert.True(asked.IsError);
+        Assert.Contains("userConfirmed", FirstText(asked), StringComparison.Ordinal);
+
+        // With the confirmation the run is recorded; the target's manual launch mode starts no process.
+        var confirmed = await StartLinkedStageAsync(
+            source,
+            targetId,
+            "TASK-LINKED-CONFIRM",
+            userConfirmed: true,
+            agentInstanceId: "claude-code");
+        Assert.False(confirmed.IsError == true, FirstText(confirmed));
+        using var confirmedJson = JsonDocument.Parse(FirstText(confirmed)!);
+        var confirmedExecution = confirmedJson.RootElement.GetProperty("id").GetString();
+        Assert.Equal("Running", confirmedJson.RootElement.GetProperty("state").GetString());
+        Assert.Equal(
+            "claude-code",
+            confirmedJson.RootElement.GetProperty("attempts")[0].GetProperty("agentInstanceId").GetString());
+
+        // The target's feed says who asked, and the note carries the origin of the request.
+        var feed = await target.CallToolAsync(
+            "aiko_list_comments",
+            new Dictionary<string, object?> { ["cardId"] = "TASK-LINKED-CONFIRM" },
+            cancellationToken: CancellationToken.None);
+        Assert.False(feed.IsError == true, FirstText(feed));
+        var note = Assert.Single(
+            JsonDocument.Parse(FirstText(feed)!).RootElement.EnumerateArray().ToArray());
+        var body = note.GetProperty("body").GetString() ?? string.Empty;
+        Assert.Contains("at the request of project", body, StringComparison.Ordinal);
+        Assert.Contains(confirmedExecution!, body, StringComparison.Ordinal);
+        var origin = note.GetProperty("origin");
+        Assert.Equal(sourceId, origin.GetProperty("projectId").GetString());
+        Assert.Equal("TASK-SOURCE", origin.GetProperty("cardId").GetString());
+        Assert.Equal("cline", origin.GetProperty("adapterId").GetString());
+
+        // The manual run holds the target's only run slot until it is parked.
+        await PauseLinkedRunAsync(target, confirmedExecution!);
+
+        // Allow still honours a non-empty target list.
+        await SetCrossProjectPolicyAsync(sourceRoot, "Allow", ["some-other-project"]);
+        var offList = await StartLinkedStageAsync(source, targetId, "TASK-LINKED-ALLOW");
+        Assert.True(offList.IsError);
+        Assert.Contains("not in", FirstText(offList), StringComparison.Ordinal);
+
+        await SetCrossProjectPolicyAsync(sourceRoot, "Allow", targets: null);
+        var allowed = await StartLinkedStageAsync(source, targetId, "TASK-LINKED-ALLOW");
+        Assert.False(allowed.IsError == true, FirstText(allowed));
+        using var allowedJson = JsonDocument.Parse(FirstText(allowed)!);
+        await PauseLinkedRunAsync(target, allowedJson.RootElement.GetProperty("id").GetString()!);
+    }
+
+    [Fact]
+    public async Task A_linked_start_can_name_the_target_instance_and_wait_for_confirmation()
+    {
+        await using var daemon = await ConnectDaemonAsync();
+        var (sourceId, sourceRoot, targetId, targetRoot) = await CreateLinkedPairAsync(
+            daemon,
+            "Linked instance source",
+            "Linked instance target");
+        await CreateTargetCardAsync(daemon, targetId, "TASK-LINKED-INSTANCE");
+        await SetCrossProjectPolicyAsync(sourceRoot, "Allow", targets: null);
+        await SetLaunchModeAsync(targetRoot, "ManualConfirm");
+
+        await using var source = await ConnectToProjectAsync(sourceId);
+
+        // The target's launch mode decides: the run is open but waits for the person to confirm it.
+        var waiting = await StartLinkedStageAsync(
+            source,
+            targetId,
+            "TASK-LINKED-INSTANCE",
+            agentInstanceId: "claude-code");
+        Assert.False(waiting.IsError == true, FirstText(waiting));
+        using var waitingJson = JsonDocument.Parse(FirstText(waiting)!);
+        Assert.Equal("WaitingForUser", waitingJson.RootElement.GetProperty("state").GetString());
+        Assert.Equal(
+            "claude-code",
+            waitingJson.RootElement.GetProperty("attempts")[0].GetProperty("agentInstanceId").GetString());
+
+        // An instance cannot be passed off as an agent of another adapter.
+        var mismatch = await StartLinkedStageAsync(
+            source,
+            targetId,
+            "TASK-LINKED-INSTANCE",
+            agentAdapterId: "codex",
+            agentInstanceId: "claude-code");
+        Assert.True(mismatch.IsError);
+        Assert.Contains("belongs to adapter", FirstText(mismatch), StringComparison.Ordinal);
+
+        // An adapter the target has no configuration for is refused before anything is recorded.
+        var unknown = await StartLinkedStageAsync(
+            source,
+            targetId,
+            "TASK-LINKED-INSTANCE",
+            agentAdapterId: "no-such-adapter");
+        Assert.True(unknown.IsError);
+        Assert.Contains("no enabled agent configuration", FirstText(unknown), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_linked_start_refuses_an_unknown_or_unlinked_target()
+    {
+        await using var daemon = await ConnectDaemonAsync();
+        var (sourceId, sourceRoot, targetId, _) = await CreateLinkedPairAsync(
+            daemon,
+            "Linked stranger source",
+            "Linked stranger target");
+        await SetCrossProjectPolicyAsync(sourceRoot, "Allow", targets: null);
+        var (strangerId, _) = await InitProjectAsync(daemon, "Unlinked start source");
+
+        // A project that is not linked cannot reach the target, whichever policy it states for itself.
+        await using var stranger = await ConnectToProjectAsync(strangerId);
+        var unlinked = await StartLinkedStageAsync(stranger, targetId, "TASK-NOBODY");
+        Assert.True(unlinked.IsError);
+        Assert.Contains("not linked", FirstText(unlinked), StringComparison.Ordinal);
+
+        // A target nobody registered is named as such, rather than failing deeper in the stores.
+        await using var source = await ConnectToProjectAsync(sourceId);
+        var unknown = await StartLinkedStageAsync(source, "no-such-project", "TASK-NOBODY");
+        Assert.True(unknown.IsError);
+        Assert.Contains("Unknown Aiko project", FirstText(unknown), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_linked_start_refuses_a_blocked_card()
+    {
+        await using var daemon = await ConnectDaemonAsync();
+        var (sourceId, sourceRoot, targetId, _) = await CreateLinkedPairAsync(
+            daemon,
+            "Linked blocked source",
+            "Linked blocked target");
+        await SetCrossProjectPolicyAsync(sourceRoot, "Allow", targets: null);
+        await CreateTargetCardAsync(daemon, targetId, "TASK-LINKED-BLOCKER");
+        await CreateTargetCardAsync(daemon, targetId, "TASK-LINKED-BLOCKED");
+
+        await using var target = await ConnectToProjectAsync(targetId);
+        var link = await target.CallToolAsync(
+            "aiko_link_cards",
+            new Dictionary<string, object?>
+            {
+                ["sourceCardId"] = "TASK-LINKED-BLOCKER",
+                ["targetCardId"] = "TASK-LINKED-BLOCKED",
+                ["relationType"] = "blocks"
+            },
+            cancellationToken: CancellationToken.None);
+        Assert.False(link.IsError == true, FirstText(link));
+
+        // The same gate as a local start: the blocker's card is the answer, not a retry.
+        await using var source = await ConnectToProjectAsync(sourceId);
+        var refused = await StartLinkedStageAsync(source, targetId, "TASK-LINKED-BLOCKED");
+        Assert.True(refused.IsError);
+        Assert.Contains("blocked", FirstText(refused), StringComparison.Ordinal);
     }
 
     [Fact]
