@@ -22,7 +22,10 @@ public sealed class AgentInstanceDocsSpecs
             "history",
             "/agents",
             "/p/{id}/agents",
-            "Return to global"
+            "Return to global",
+            "secretKeys",
+            "Variables",
+            "Secrets"
         })]
     [InlineData(
         "docs/ru/agent-integration.md",
@@ -36,7 +39,10 @@ public sealed class AgentInstanceDocsSpecs
             "историю",
             "/agents",
             "/p/{id}/agents",
-            "Вернуть глобальную"
+            "Вернуть глобальную",
+            "secretKeys",
+            "Переменные",
+            "Секреты"
         })]
     public void The_agent_documentation_describes_instances_and_secrets(
         string path,

@@ -1,0 +1,28 @@
+@* One environment row of the agent editor. The section it sits in says whether it is a variable or a
+   secret; the toggle moves it to the other section, and a secret value stays masked until replaced. *@
+<FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.XSmall">
+    <AikoField Label="@Loc.Get("AgentEnvironmentKey")"
+               Value="@Entry.Key"
+               ValueChanged="value => Entry.Key = value ?? string.Empty" />
+    <AikoField Label="@Loc.Get("AgentEnvironmentValue")"
+               Value="@Entry.Value"
+               ValueChanged="value => Entry.Value = value ?? string.Empty" />
+    <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                 OnClick="() => OnToggle.InvokeAsync()">
+        @(IsSecret ? Loc.Get("AgentEnvMakeVariable") : Loc.Get("AgentEnvMakeSecret"))
+    </FlareButton>
+    <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                 OnClick="() => OnRemove.InvokeAsync()">
+        @Loc.Get("Remove")
+    </FlareButton>
+</FlareStack>
+
+@code {
+    [Parameter] public AgentEnvironmentEntry Entry { get; set; } = new();
+
+    [Parameter] public bool IsSecret { get; set; }
+
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    [Parameter] public EventCallback OnRemove { get; set; }
+}

@@ -78,10 +78,67 @@ public class AgentConfigApiSpecs(AikoServerFixture fixture) : IClassFixture<Aiko
         using var answer = JsonDocument.Parse(await put.Content.ReadAsStringAsync());
         var environment = answer.RootElement.GetProperty("acp").GetProperty("environment");
         Assert.Equal("***", environment.GetProperty("ANTHROPIC_AUTH_TOKEN").GetString());
-        Assert.Equal("***", environment.GetProperty("ANTHROPIC_MODEL").GetString());
+        Assert.Equal("deepseek-chat", environment.GetProperty("ANTHROPIC_MODEL").GetString());
 
         var path = Path.Combine(root, ".aiko", "agents", "claude-code-deepseek.json");
         Assert.Contains("secret-value", await File.ReadAllTextAsync(path), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Public_values_are_returned_and_an_explicit_secret_key_is_masked()
+    {
+        var (http, projectId, _) = await NewProjectAsync();
+        using var owned = http;
+
+        using var put = await http.PutAsJsonAsync(
+            $"/api/v1/projects/{projectId}/agent-configs/claude-code-deepseek",
+            new
+            {
+                adapterId = "claude-code",
+                acp = new
+                {
+                    executable = "npx",
+                    environment = new Dictionary<string, string>
+                    {
+                        ["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic",
+                        ["ANTHROPIC_MODEL"] = "deepseek-flash[1m]",
+                        ["FOO"] = "bar"
+                    },
+                    secretKeys = new[] { "FOO" }
+                }
+            });
+        put.EnsureSuccessStatusCode();
+
+        using var answer = JsonDocument.Parse(await put.Content.ReadAsStringAsync());
+        var acp = answer.RootElement.GetProperty("acp");
+        var environment = acp.GetProperty("environment");
+        Assert.Equal("https://api.deepseek.com/anthropic", environment.GetProperty("ANTHROPIC_BASE_URL").GetString());
+        Assert.Equal("deepseek-flash[1m]", environment.GetProperty("ANTHROPIC_MODEL").GetString());
+        Assert.Equal("***", environment.GetProperty("FOO").GetString());
+        Assert.Contains(
+            "FOO",
+            acp.GetProperty("secretKeys").EnumerateArray().Select(item => item.GetString()));
+    }
+
+    [Fact]
+    public async Task A_secret_key_that_is_not_defined_is_refused()
+    {
+        var (http, projectId, _) = await NewProjectAsync();
+        using var owned = http;
+
+        using var refused = await http.PutAsJsonAsync(
+            $"/api/v1/projects/{projectId}/agent-configs/claude-code-deepseek",
+            new
+            {
+                adapterId = "claude-code",
+                acp = new
+                {
+                    executable = "npx",
+                    environment = new Dictionary<string, string> { ["A"] = "1" },
+                    secretKeys = new[] { "MISSING" }
+                }
+            });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
     }
 
     [Fact]

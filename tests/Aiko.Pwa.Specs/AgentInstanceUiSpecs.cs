@@ -12,20 +12,27 @@ public sealed class AgentInstanceUiSpecs
     [Fact]
     public void The_environment_editor_keeps_the_mask_and_drops_blank_keys()
     {
-        var editor = AgentEnvironmentEditor.Load(new Dictionary<string, string>
-        {
-            ["ANTHROPIC_AUTH_TOKEN"] = "***",
-            ["ANTHROPIC_MODEL"] = "deepseek-chat"
-        });
+        var editor = AgentEnvironmentEditor.Load(
+            new Dictionary<string, string>
+            {
+                ["ANTHROPIC_AUTH_TOKEN"] = "***",
+                ["ANTHROPIC_MODEL"] = "deepseek-chat"
+            },
+            ["ANTHROPIC_AUTH_TOKEN"]);
 
         Assert.Equal(2, editor.Entries.Count);
         Assert.Equal("***", editor.Entries[0].Value);
+        Assert.True(editor.Entries[0].Secret);
+        Assert.False(editor.Entries[1].Secret);
 
         editor.Entries[0].Value = "new-secret";
-        var added = editor.Add();
+        var added = editor.Add(secret: false);
         added.Key = "EXTRA";
         added.Value = "1";
-        var blank = editor.Add();
+        var secret = editor.Add(secret: true);
+        secret.Key = "NEW_TOKEN";
+        secret.Value = "new";
+        var blank = editor.Add(secret: true);
         blank.Key = " ";
 
         var environment = editor.ToEnvironment()!;
@@ -33,14 +40,51 @@ public sealed class AgentInstanceUiSpecs
         Assert.Equal("new-secret", environment["ANTHROPIC_AUTH_TOKEN"]);
         Assert.Equal("deepseek-chat", environment["ANTHROPIC_MODEL"]);
         Assert.Equal("1", environment["EXTRA"]);
+        Assert.Equal("new", environment["NEW_TOKEN"]);
         Assert.DoesNotContain(
             environment.Keys,
             key => string.IsNullOrWhiteSpace(key));
+        Assert.Contains("ANTHROPIC_AUTH_TOKEN", editor.SecretKeys());
+        Assert.Contains("NEW_TOKEN", editor.SecretKeys());
+        Assert.DoesNotContain("EXTRA", editor.SecretKeys());
+        Assert.DoesNotContain(" ", editor.SecretKeys());
 
         editor.Remove(blank);
         editor.Remove(editor.Entries[^1]);
-        Assert.Equal(2, editor.Entries.Count);
+        Assert.Equal(3, editor.Entries.Count);
         Assert.Null(AgentEnvironmentEditor.Load(null).ToEnvironment());
+    }
+
+    [Fact]
+    public void The_environment_editor_uses_the_name_rule_without_a_list()
+    {
+        var editor = AgentEnvironmentEditor.Load(new Dictionary<string, string>
+        {
+            ["ANTHROPIC_AUTH_TOKEN"] = "***",
+            ["ANTHROPIC_BASE_URL"] = "https://api.deepseek.com/anthropic",
+            ["ANTHROPIC_MODEL"] = "deepseek-flash[1m]"
+        });
+
+        Assert.True(editor.Entries[0].Secret);
+        Assert.False(editor.Entries[1].Secret);
+        Assert.False(editor.Entries[2].Secret);
+        Assert.Equal(["ANTHROPIC_AUTH_TOKEN"], editor.SecretKeys());
+    }
+
+    [Fact]
+    public void An_explicit_empty_secret_list_makes_every_key_public()
+    {
+        var editor = AgentEnvironmentEditor.Load(
+            new Dictionary<string, string>
+            {
+                ["ANTHROPIC_AUTH_TOKEN"] = "value",
+                ["ANTHROPIC_MODEL"] = "deepseek-flash[1m]"
+            },
+            []);
+
+        Assert.False(editor.Entries[0].Secret);
+        Assert.False(editor.Entries[1].Secret);
+        Assert.Empty(editor.SecretKeys());
     }
 
     [Fact]
@@ -57,14 +101,24 @@ public sealed class AgentInstanceUiSpecs
             root, "src", "Aiko.Pwa", "Pages", "DaemonPage.razor"));
         var project = File.ReadAllText(Path.Combine(
             root, "src", "Aiko.Pwa", "Pages", "ProjectAgentsPage.razor"));
+        var environmentRow = File.ReadAllText(Path.Combine(
+            root, "src", "Aiko.Pwa", "Pages", "AgentEnvironmentRow.razor"));
 
         // The shared editor is the only place the form lives: a compact list on the left, the chosen
         // instance's form beside it. It edits display name, priority, the transport, the ACP executable
-        // and the environment, and it adds another instance of an adapter.
+        // and the split environment, and it adds another instance of an adapter.
         Assert.Contains("aiko-agents", editor, StringComparison.Ordinal);
         Assert.Contains("aiko-agent__open", editor, StringComparison.Ordinal);
         Assert.Contains("AgentInstancesChoose", editor, StringComparison.Ordinal);
         Assert.Contains("AgentEnvironmentEditor.Load", editor, StringComparison.Ordinal);
+        Assert.Contains("AgentEnvironmentRow", editor, StringComparison.Ordinal);
+        Assert.Contains("AgentEnvVariables", editor, StringComparison.Ordinal);
+        Assert.Contains("AgentEnvSecrets", editor, StringComparison.Ordinal);
+        Assert.Contains("MakeSecret", editor, StringComparison.Ordinal);
+        Assert.Contains("MakeVariable", editor, StringComparison.Ordinal);
+        Assert.Contains("SecretKeys", editor, StringComparison.Ordinal);
+        Assert.Contains("AgentEnvMakeSecret", environmentRow, StringComparison.Ordinal);
+        Assert.Contains("AgentEnvMakeVariable", environmentRow, StringComparison.Ordinal);
         Assert.Contains("AgentEnvironmentHint", editor, StringComparison.Ordinal);
         Assert.Contains("AgentInstanceAdd", editor, StringComparison.Ordinal);
         Assert.Contains("AddInstanceAsync", editor, StringComparison.Ordinal);

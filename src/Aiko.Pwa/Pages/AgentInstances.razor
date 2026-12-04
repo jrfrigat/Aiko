@@ -151,32 +151,43 @@
                             }
                         </div>
 
-                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Class="aiko-eyebrow">
-                            @Loc.Get("AgentEnvironment")
-                        </FlareText>
-                        @foreach (var variable in editor.Environment.Entries)
+                        @if (editor.Transport == AgentTransport.Acp)
                         {
-                            var entry = variable;
-                            <FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.XSmall">
-                                <AikoField Label="@Loc.Get("AgentEnvironmentKey")"
-                                           Value="@entry.Key"
-                                           ValueChanged="value => entry.Key = value ?? string.Empty" />
-                                <AikoField Label="@Loc.Get("AgentEnvironmentValue")"
-                                           Value="@entry.Value"
-                                           ValueChanged="value => entry.Value = value ?? string.Empty" />
-                                <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
-                                             OnClick="() => RemoveVariable(editor, entry)">
-                                    @Loc.Get("Remove")
-                                </FlareButton>
-                            </FlareStack>
+                            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Class="aiko-eyebrow">
+                                @Loc.Get("AgentEnvVariables")
+                            </FlareText>
+                            @foreach (var variable in editor.Environment.Entries.Where(entry => !entry.Secret))
+                            {
+                                var entry = variable;
+                                <AgentEnvironmentRow Entry="entry"
+                                                     IsSecret="false"
+                                                     OnToggle="() => MakeSecret(entry)"
+                                                     OnRemove="() => RemoveVariable(editor, entry)" />
+                            }
+                            <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                                         OnClick="() => AddVariable(editor)">
+                                @Loc.Get("AgentEnvironmentAdd")
+                            </FlareButton>
+
+                            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Class="aiko-eyebrow">
+                                @Loc.Get("AgentEnvSecrets")
+                            </FlareText>
+                            @foreach (var variable in editor.Environment.Entries.Where(entry => entry.Secret))
+                            {
+                                var entry = variable;
+                                <AgentEnvironmentRow Entry="entry"
+                                                     IsSecret="true"
+                                                     OnToggle="() => MakeVariable(entry)"
+                                                     OnRemove="() => RemoveVariable(editor, entry)" />
+                            }
+                            <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                                         OnClick="() => AddSecret(editor)">
+                                @Loc.Get("AgentEnvAddSecret")
+                            </FlareButton>
+                            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                                @Loc.Get("AgentEnvironmentHint")
+                            </FlareText>
                         }
-                        <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
-                                     OnClick="() => AddVariable(editor)">
-                            @Loc.Get("AgentEnvironmentAdd")
-                        </FlareButton>
-                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                            @Loc.Get("AgentEnvironmentHint")
-                        </FlareText>
                         <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
                             @Capabilities(selected)
                         </FlareText>
@@ -303,7 +314,7 @@
             Priority = config.Priority,
             Transport = config.Transport,
             Executable = config.Acp?.Executable ?? string.Empty,
-            Environment = AgentEnvironmentEditor.Load(config.Acp?.Environment)
+            Environment = AgentEnvironmentEditor.Load(config.Acp?.Environment, config.Acp?.SecretKeys)
         };
         instanceEditors[config.Id] = editor;
         return editor;
@@ -379,7 +390,25 @@
         }
     }
 
-    private static void AddVariable(InstanceEditor editor) => editor.Environment.Add();
+    private static void AddVariable(InstanceEditor editor) => editor.Environment.Add(secret: false);
+
+    private static void AddSecret(InstanceEditor editor) => editor.Environment.Add(secret: true);
+
+    private static void MakeSecret(AgentEnvironmentEntry entry) => entry.Secret = true;
+
+    /// <summary>
+    /// Moves a secret into the variables. Its value arrives masked, so the mask is cleared: sending it
+    /// back as a public value would otherwise store the mask, or with an older server publish the secret.
+    /// </summary>
+    private static void MakeVariable(AgentEnvironmentEntry entry)
+    {
+        if (StringComparer.Ordinal.Equals(entry.Value, AgentConfig.SecretSentinel))
+        {
+            entry.Value = string.Empty;
+        }
+
+        entry.Secret = false;
+    }
 
     private static void RemoveVariable(InstanceEditor editor, AgentEnvironmentEntry entry) =>
         editor.Environment.Remove(entry);
@@ -404,7 +433,8 @@
                     ? null
                     : editor.Executable.Trim(),
                 Args: config.Acp?.Args,
-                Environment: editor.Environment.ToEnvironment())
+                Environment: editor.Environment.ToEnvironment(),
+                SecretKeys: editor.Environment.SecretKeys())
             : null;
         var saved = await Save(new AgentConfig(
             Id: config.Id,

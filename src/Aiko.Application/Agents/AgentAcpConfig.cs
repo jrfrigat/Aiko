@@ -7,10 +7,15 @@ namespace Aiko.Application.Agents;
 /// <param name="StartTimeoutSeconds">How long the launch and initialize may take.</param>
 /// <param name="TurnTimeoutMinutes">How long one prompt may run before the session is treated as stuck.</param>
 /// <param name="Environment">Environment variables added to the agent process.</param>
+/// <param name="SecretKeys">
+/// Keys of <paramref name="Environment"/> whose values are secrets. Null means the key names decide, so a
+/// document written before the split keeps its tokens masked and its public settings visible.
+/// </param>
 public sealed record AgentAcpConfig(
     string? Executable = null,
     IReadOnlyList<string>? Args = null,
     string Protocol = "v1",
     int StartTimeoutSeconds = 30,
     int TurnTimeoutMinutes = 120,
-    IReadOnlyDictionary<string, string>? Environment = null);
+    IReadOnlyDictionary<string, string>? Environment = null,
+    IReadOnlyList<string>? SecretKeys = null);

@@ -229,6 +229,37 @@ public sealed class AgentConfigService(
 
         ValidateEnvironment(config.Id, config.Acp?.Environment);
         ValidateEnvironment(config.Id, config.Sdk?.Environment);
+        ValidateSecretKeys(config.Id, config.Acp?.SecretKeys, config.Acp?.Environment);
+        ValidateSecretKeys(config.Id, config.Sdk?.SecretKeys, config.Sdk?.Environment);
+    }
+
+    private static void ValidateSecretKeys(
+        string instanceId,
+        IReadOnlyList<string>? secretKeys,
+        IReadOnlyDictionary<string, string>? environment)
+    {
+        if (secretKeys is null || secretKeys.Count == 0)
+        {
+            return;
+        }
+
+        var names = environment is null
+            ? null
+            : new HashSet<string>(environment.Keys, StringComparer.OrdinalIgnoreCase);
+        foreach (var key in secretKeys)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                throw new ArgumentException(
+                    $"Agent '{instanceId}' lists a blank secret environment key.");
+            }
+
+            if (names is null || !names.Contains(key.Trim()))
+            {
+                throw new ArgumentException(
+                    $"Agent '{instanceId}' lists secret environment key '{key}', which it does not define.");
+            }
+        }
     }
 
     private static EffectiveAgentConfig Merge(
@@ -399,17 +430,64 @@ public sealed class AgentConfigService(
         }
     }
 
-    private static AgentAcpConfig MergeAcp(AgentAcpConfig? current, AgentAcpConfig layer) => new(
-        Executable: layer.Executable ?? current?.Executable,
-        Args: layer.Args ?? current?.Args,
-        Protocol: layer.Protocol,
-        StartTimeoutSeconds: layer.StartTimeoutSeconds,
-        TurnTimeoutMinutes: layer.TurnTimeoutMinutes,
-        Environment: MergeEnvironment(current?.Environment, layer.Environment));
+    private static AgentAcpConfig MergeAcp(AgentAcpConfig? current, AgentAcpConfig layer)
+    {
+        var environment = MergeEnvironment(current?.Environment, layer.Environment);
+        var secretKeys = MergeSecretKeys(current?.SecretKeys, layer.SecretKeys)
+            ?? (environment is null
+                ? null
+                : AgentSecretMasking.DefaultSecretKeys(environment.Keys));
+        return new AgentAcpConfig(
+            Executable: layer.Executable ?? current?.Executable,
+            Args: layer.Args ?? current?.Args,
+            Protocol: layer.Protocol,
+            StartTimeoutSeconds: layer.StartTimeoutSeconds,
+            TurnTimeoutMinutes: layer.TurnTimeoutMinutes,
+            Environment: environment,
+            SecretKeys: secretKeys);
+    }
 
-    private static AgentSdkConfig MergeSdk(AgentSdkConfig? current, AgentSdkConfig layer) => new(
-        Adapter: layer.Adapter ?? current?.Adapter,
-        Environment: MergeEnvironment(current?.Environment, layer.Environment));
+    private static AgentSdkConfig MergeSdk(AgentSdkConfig? current, AgentSdkConfig layer)
+    {
+        var environment = MergeEnvironment(current?.Environment, layer.Environment);
+        var secretKeys = MergeSecretKeys(current?.SecretKeys, layer.SecretKeys)
+            ?? (environment is null
+                ? null
+                : AgentSecretMasking.DefaultSecretKeys(environment.Keys));
+        return new AgentSdkConfig(
+            Adapter: layer.Adapter ?? current?.Adapter,
+            Environment: environment,
+            SecretKeys: secretKeys);
+    }
+
+    private static IReadOnlyList<string>? MergeSecretKeys(
+        IReadOnlyList<string>? current,
+        IReadOnlyList<string>? layer)
+    {
+        if (current is null && layer is null)
+        {
+            return null;
+        }
+
+        var merged = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in current ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                merged.Add(key.Trim());
+            }
+        }
+
+        foreach (var key in layer ?? [])
+        {
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                merged.Add(key.Trim());
+            }
+        }
+
+        return [.. merged.Order(StringComparer.OrdinalIgnoreCase)];
+    }
 
     private static IReadOnlyDictionary<string, string>? MergeEnvironment(
         IReadOnlyDictionary<string, string>? current,

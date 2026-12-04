@@ -1138,7 +1138,22 @@
     <value>Add variable</value>
   </data>
   <data name="AgentEnvironmentHint" xml:space="preserve">
-    <value>Stored values are shown masked. Leave *** to keep the saved value.</value>
+    <value>Secret values are masked as ***. Public variables are shown as stored; leave *** to keep a saved secret.</value>
+  </data>
+  <data name="AgentEnvVariables" xml:space="preserve">
+    <value>Variables</value>
+  </data>
+  <data name="AgentEnvSecrets" xml:space="preserve">
+    <value>Secrets</value>
+  </data>
+  <data name="AgentEnvAddSecret" xml:space="preserve">
+    <value>Add secret</value>
+  </data>
+  <data name="AgentEnvMakeSecret" xml:space="preserve">
+    <value>Make secret</value>
+  </data>
+  <data name="AgentEnvMakeVariable" xml:space="preserve">
+    <value>Make variable</value>
   </data>
   <data name="AgentInstanceAdd" xml:space="preserve">
     <value>Add instance</value>

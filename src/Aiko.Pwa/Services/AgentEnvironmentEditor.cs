@@ -1,8 +1,11 @@
+using Aiko.Application.Agents;
+
 namespace Aiko.Pwa.Services;
 
 /// <summary>
-/// The environment variables of one configured agent instance as the settings screen edits them. Values
-/// arrive masked, so an untouched row keeps the sentinel and the daemon keeps the stored secret.
+/// The environment variables of one configured agent instance as the settings screen edits them. The
+/// entries are split into public variables and secrets: a secret arrives masked, and leaving the mask in
+/// place keeps the stored value. A configuration without an explicit list is classified by key name.
 /// </summary>
 public sealed class AgentEnvironmentEditor
 {
@@ -10,7 +13,9 @@ public sealed class AgentEnvironmentEditor
 
     public IReadOnlyList<AgentEnvironmentEntry> Entries => entries;
 
-    public static AgentEnvironmentEditor Load(IReadOnlyDictionary<string, string>? environment)
+    public static AgentEnvironmentEditor Load(
+        IReadOnlyDictionary<string, string>? environment,
+        IReadOnlyList<string>? secretKeys = null)
     {
         var editor = new AgentEnvironmentEditor();
         if (environment is null)
@@ -18,17 +23,27 @@ public sealed class AgentEnvironmentEditor
             return editor;
         }
 
+        var configuredSecrets = secretKeys is null
+            ? null
+            : new HashSet<string>(secretKeys, StringComparer.OrdinalIgnoreCase);
         foreach (var pair in environment)
         {
-            editor.entries.Add(new AgentEnvironmentEntry { Key = pair.Key, Value = pair.Value });
+            editor.entries.Add(new AgentEnvironmentEntry
+            {
+                Key = pair.Key,
+                Value = pair.Value,
+                Secret = configuredSecrets is null
+                    ? AgentSecretMasking.IsSecretKey(pair.Key)
+                    : configuredSecrets.Contains(pair.Key)
+            });
         }
 
         return editor;
     }
 
-    public AgentEnvironmentEntry Add()
+    public AgentEnvironmentEntry Add(bool secret = false)
     {
-        var entry = new AgentEnvironmentEntry();
+        var entry = new AgentEnvironmentEntry { Secret = secret };
         entries.Add(entry);
         return entry;
     }
@@ -49,6 +64,15 @@ public sealed class AgentEnvironmentEditor
 
         return values.Count == 0 ? null : values;
     }
+
+    /// <summary>The keys the person marked as secrets, which the API stores beside the environment.</summary>
+    public IReadOnlyList<string> SecretKeys() =>
+    [
+        .. entries
+            .Where(entry => entry.Secret && !string.IsNullOrWhiteSpace(entry.Key))
+            .Select(entry => entry.Key.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+    ];
 }
 
 /// <summary>One key/value row of <see cref="AgentEnvironmentEditor"/>.</summary>
@@ -57,4 +81,7 @@ public sealed class AgentEnvironmentEntry
     public string Key { get; set; } = string.Empty;
 
     public string Value { get; set; } = string.Empty;
+
+    /// <summary>Whether the value is a secret and therefore masked in every answer.</summary>
+    public bool Secret { get; set; }
 }

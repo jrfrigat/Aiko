@@ -335,7 +335,7 @@ public class AgentConfigSpecs
     }
 
     [Fact]
-    public void Masking_hides_every_environment_value()
+    public void Masking_hides_secrets_and_keeps_public_variables()
     {
         var config = new EffectiveAgentConfig(
             "claude-code-deepseek",
@@ -346,10 +346,18 @@ public class AgentConfigSpecs
             AgentCapabilityProfile.Default,
             new AgentAcpConfig(
                 Executable: "npx",
-                Environment: new Dictionary<string, string> { ["ANTHROPIC_AUTH_TOKEN"] = "secret" }),
+                Environment: new Dictionary<string, string>
+                {
+                    ["ANTHROPIC_AUTH_TOKEN"] = "secret",
+                    ["ANTHROPIC_MODEL"] = "deepseek-chat"
+                }),
             new AgentSdkConfig(
                 "sdk",
-                new Dictionary<string, string> { ["SDK_KEY"] = "value" }),
+                new Dictionary<string, string>
+                {
+                    ["SDK_KEY"] = "value",
+                    ["SDK_URL"] = "https://sdk"
+                }),
             true,
             [AgentTransport.Command, AgentTransport.Acp],
             new Dictionary<string, AgentConfigSource>());
@@ -357,8 +365,146 @@ public class AgentConfigSpecs
         var masked = AgentSecretMasking.Mask(config);
 
         Assert.Equal(AgentConfig.SecretSentinel, masked.Acp!.Environment!["ANTHROPIC_AUTH_TOKEN"]);
+        Assert.Equal("deepseek-chat", masked.Acp.Environment!["ANTHROPIC_MODEL"]);
         Assert.Equal(AgentConfig.SecretSentinel, masked.Sdk!.Environment!["SDK_KEY"]);
+        Assert.Equal("https://sdk", masked.Sdk.Environment!["SDK_URL"]);
         Assert.Equal("secret", config.Acp!.Environment!["ANTHROPIC_AUTH_TOKEN"]);
+    }
+
+    [Fact]
+    public void Explicit_secret_keys_override_the_name_rule()
+    {
+        var config = new EffectiveAgentConfig(
+            "claude-code-deepseek",
+            true,
+            AgentTransport.Acp,
+            AgentTransport.Command,
+            0,
+            AgentCapabilityProfile.Default,
+            new AgentAcpConfig(
+                Executable: "npx",
+                Environment: new Dictionary<string, string>
+                {
+                    ["FOO"] = "bar",
+                    ["ANTHROPIC_AUTH_TOKEN"] = "token"
+                },
+                SecretKeys: ["FOO"]),
+            null,
+            true,
+            [AgentTransport.Command, AgentTransport.Acp],
+            new Dictionary<string, AgentConfigSource>());
+
+        var masked = AgentSecretMasking.Mask(config);
+
+        Assert.Equal(AgentConfig.SecretSentinel, masked.Acp!.Environment!["FOO"]);
+        Assert.Equal("token", masked.Acp.Environment!["ANTHROPIC_AUTH_TOKEN"]);
+    }
+
+    [Fact]
+    public void The_name_rule_recognizes_common_environment_keys()
+    {
+        Assert.True(AgentSecretMasking.IsSecretKey("ANTHROPIC_AUTH_TOKEN"));
+        Assert.True(AgentSecretMasking.IsSecretKey("ANTHROPIC_API_KEY"));
+        Assert.True(AgentSecretMasking.IsSecretKey("MY_SECRET"));
+        Assert.True(AgentSecretMasking.IsSecretKey("DB_PASSWORD"));
+        Assert.True(AgentSecretMasking.IsSecretKey("SERVICE_CREDENTIAL"));
+        Assert.True(AgentSecretMasking.IsSecretKey("AUTH"));
+        Assert.True(AgentSecretMasking.IsSecretKey("AUTH_TOKEN"));
+        Assert.False(AgentSecretMasking.IsSecretKey("ANTHROPIC_BASE_URL"));
+        Assert.False(AgentSecretMasking.IsSecretKey("ANTHROPIC_MODEL"));
+        Assert.False(AgentSecretMasking.IsSecretKey("CLAUDE_CODE_EFFORT_LEVEL"));
+        Assert.False(AgentSecretMasking.IsSecretKey("MONKEY"));
+        Assert.False(AgentSecretMasking.IsSecretKey(" "));
+    }
+
+    [Fact]
+    public async Task Secret_keys_are_merged_across_layers()
+    {
+        await WithStoreAsync(async (service, _, project) =>
+        {
+            await service.SaveUserAsync(
+                new AgentConfig(
+                    Id: "claude-code",
+                    Acp: new AgentAcpConfig(
+                        Executable: "npx",
+                        Environment: new Dictionary<string, string>
+                        {
+                            ["A"] = "1",
+                            ["B"] = "2"
+                        },
+                        SecretKeys: ["A"])),
+                CancellationToken.None);
+            await service.SaveProjectAsync(
+                project.Id,
+                new AgentConfig(
+                    Id: "claude-code",
+                    Acp: new AgentAcpConfig(
+                        Executable: "npx",
+                        Environment: new Dictionary<string, string>
+                        {
+                            ["B"] = "3",
+                            ["C"] = "4"
+                        },
+                        SecretKeys: ["C"])),
+                CancellationToken.None);
+
+            var config = await service.GetEffectiveAsync(
+                project.Id,
+                "claude-code",
+                CancellationToken.None);
+
+            Assert.Contains("A", config.Acp!.SecretKeys!);
+            Assert.Contains("C", config.Acp.SecretKeys!);
+            Assert.DoesNotContain("B", config.Acp.SecretKeys!);
+        });
+    }
+
+    [Fact]
+    public async Task A_configuration_without_secret_keys_uses_the_name_rule()
+    {
+        await WithStoreAsync(async (service, _, _) =>
+        {
+            await service.SaveUserAsync(
+                new AgentConfig(
+                    Id: "claude-code",
+                    Acp: new AgentAcpConfig(
+                        Executable: "npx",
+                        Environment: new Dictionary<string, string>
+                        {
+                            ["ANTHROPIC_AUTH_TOKEN"] = "secret",
+                            ["ANTHROPIC_MODEL"] = "deepseek-chat"
+                        })),
+                CancellationToken.None);
+
+            var config = await service.GetEffectiveAsync(null, "claude-code", CancellationToken.None);
+            Assert.Contains("ANTHROPIC_AUTH_TOKEN", config.Acp!.SecretKeys!);
+            Assert.DoesNotContain("ANTHROPIC_MODEL", config.Acp.SecretKeys!);
+
+            var masked = AgentSecretMasking.Mask(config);
+            Assert.Equal(
+                AgentConfig.SecretSentinel,
+                masked.Acp!.Environment!["ANTHROPIC_AUTH_TOKEN"]);
+            Assert.Equal("deepseek-chat", masked.Acp.Environment!["ANTHROPIC_MODEL"]);
+        });
+    }
+
+    [Fact]
+    public async Task A_secret_key_that_is_not_defined_is_refused()
+    {
+        await WithStoreAsync(async (service, _, _) =>
+        {
+            var refused = await Assert.ThrowsAsync<ArgumentException>(async () =>
+                await service.SaveUserAsync(
+                    new AgentConfig(
+                        Id: "claude-code",
+                        Acp: new AgentAcpConfig(
+                            Executable: "npx",
+                            Environment: new Dictionary<string, string> { ["A"] = "1" },
+                            SecretKeys: ["MISSING"])),
+                    CancellationToken.None));
+
+            Assert.Contains("MISSING", refused.Message, StringComparison.Ordinal);
+        });
     }
 
     [Fact]

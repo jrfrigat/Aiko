@@ -443,7 +443,8 @@ adapter has the adapter's own id (`claude-code`), so a configuration file writte
       "ANTHROPIC_BASE_URL": "https://api.deepseek.com/anthropic",
       "ANTHROPIC_AUTH_TOKEN": "...",
       "ANTHROPIC_MODEL": "deepseek-chat"
-    }
+    },
+    "secretKeys": ["ANTHROPIC_AUTH_TOKEN"]
   }
 }
 ```
@@ -452,12 +453,17 @@ adapter has the adapter's own id (`claude-code`), so a configuration file writte
 merged by key across the layers - adapter default, user, project - and the sentinel `***` in a higher layer
 means "inherit the lower one".
 
-### Secrets
+### Secrets and public variables
 
-Environment values are secrets. The API and the settings screen always answer with them masked as `***`; the
-config file is the only place the real value lives, and a `PUT` that sends `***` back keeps the stored value,
-while a key left out is removed. Aiko does not write environment values into logs, delivery records or error
-text.
+Environment values are split into public variables and secrets. A secret is masked as `***` in API answers
+and in the settings screen; a public variable - a base URL, a model, an effort level - is returned and shown
+as stored. Secret keys are named in `secretKeys`; a configuration that states no list is classified by its
+key names: a key containing `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL` or `AUTH`, or ending in `_KEY`, is a
+secret; everything else is a variable. The settings screen groups the rows into Variables and Secrets and lets
+a row move between them. The config file is the only place a real secret lives, and a `PUT` that sends `***`
+back keeps the stored value, while a key left out is removed. A public key sent as `***` is stored literally,
+so reclassifying a secret as a variable never publishes it. Aiko does not write environment values into logs,
+delivery records or error text.
 
 ### Transports
 
