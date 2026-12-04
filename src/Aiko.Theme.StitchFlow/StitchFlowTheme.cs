@@ -32,8 +32,13 @@ public static class StitchFlowTheme
     /// <summary>Stable theme id; also the CSS class the theme's stylesheets are scoped to.</summary>
     public const string ThemeId = "stitchflow";
 
-    /// <summary>UI typeface. Identifiers use <see cref="MonoFontStack"/>.</summary>
-    public const string UiFont = "Inter";
+    /// <summary>
+    /// UI typeface, with the faces the interface keeps when the webfont cannot be fetched. The first is the
+    /// design's Inter; the rest is a predictable sans-serif that covers Cyrillic, so a blocked or cold
+    /// Google Fonts request leaves readable text instead of the browser's own default serif.
+    /// </summary>
+    public const string UiFont =
+        "'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
     /// <summary>
     /// Typeface stack for identifiers, triage lines, counts and telemetry; the value of
