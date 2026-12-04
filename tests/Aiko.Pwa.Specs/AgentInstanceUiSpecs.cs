@@ -56,6 +56,28 @@ public sealed class AgentInstanceUiSpecs
     }
 
     [Fact]
+    public void An_environment_name_must_be_unique_across_public_and_secret_rows()
+    {
+        var editor = AgentEnvironmentEditor.Load(new Dictionary<string, string> { ["FLAG"] = "base" }, []);
+        var duplicate = editor.Add(secret: true);
+        duplicate.Key = " flag ";
+        duplicate.Value = "replacement";
+        var missing = editor.Add();
+        missing.Value = "unattached";
+        editor.Add();
+
+        var errors = editor.ValidateNames();
+
+        Assert.Equal(3, errors.Count);
+        Assert.Equal(AgentEnvironmentNameError.Duplicate, errors[editor.Entries[0]]);
+        Assert.Equal(AgentEnvironmentNameError.Duplicate, errors[duplicate]);
+        Assert.Equal(AgentEnvironmentNameError.Missing, errors[missing]);
+        duplicate.Key = "SECOND_FLAG";
+        missing.Key = "THIRD_FLAG";
+        Assert.Empty(editor.ValidateNames());
+    }
+
+    [Fact]
     public void The_environment_editor_uses_the_name_rule_without_a_list()
     {
         var editor = AgentEnvironmentEditor.Load(new Dictionary<string, string>

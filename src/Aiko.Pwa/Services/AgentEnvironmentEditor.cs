@@ -50,6 +50,30 @@ public sealed class AgentEnvironmentEditor
 
     public void Remove(AgentEnvironmentEntry entry) => entries.Remove(entry);
 
+    internal IReadOnlyDictionary<AgentEnvironmentEntry, AgentEnvironmentNameError> ValidateNames()
+    {
+        var errors = new Dictionary<AgentEnvironmentEntry, AgentEnvironmentNameError>();
+        var names = new Dictionary<string, AgentEnvironmentEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in entries)
+        {
+            var name = entry.Key.Trim();
+            if (name.Length == 0)
+            {
+                if (entry.Value.Length != 0)
+                {
+                    errors[entry] = AgentEnvironmentNameError.Missing;
+                }
+            }
+            else if (!names.TryAdd(name, entry))
+            {
+                errors[names[name]] = AgentEnvironmentNameError.Duplicate;
+                errors[entry] = AgentEnvironmentNameError.Duplicate;
+            }
+        }
+
+        return errors;
+    }
+
     /// <summary>The variables to save: blank keys are dropped, and no rows at all means no section.</summary>
     public IReadOnlyDictionary<string, string>? ToEnvironment()
     {
@@ -73,6 +97,12 @@ public sealed class AgentEnvironmentEditor
             .Select(entry => entry.Key.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
     ];
+}
+
+internal enum AgentEnvironmentNameError
+{
+    Missing,
+    Duplicate,
 }
 
 /// <summary>One key/value row of <see cref="AgentEnvironmentEditor"/>.</summary>

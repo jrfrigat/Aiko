@@ -1143,6 +1143,12 @@
   <data name="AgentSecretStored" xml:space="preserve">
     <value>Секрет сохранён. Оставьте поле как есть, чтобы сохранить значение, или введите новое.</value>
   </data>
+  <data name="AgentEnvNameRequired" xml:space="preserve">
+    <value>Укажите имя для этого значения.</value>
+  </data>
+  <data name="AgentEnvNameDuplicate" xml:space="preserve">
+    <value>Укажите другое имя. Имена переменных и секретов сравниваются без учёта регистра.</value>
+  </data>
   <data name="AgentEnvVariables" xml:space="preserve">
     <value>Переменные</value>
   </data>

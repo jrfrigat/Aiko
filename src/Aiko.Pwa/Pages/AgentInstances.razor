@@ -161,7 +161,10 @@
                             @foreach (var variable in editor.Environment.Entries.Where(entry => !entry.Secret))
                             {
                                 var entry = variable;
-                                <AgentEnvironmentRow Entry="entry"
+                                <AgentEnvironmentRow @key="entry" @ref="_environmentRows[entry]"
+                                                     Entry="entry"
+                                                     NameError="@EnvironmentNameError(editor, entry)"
+                                                     OnChanged="() => RevalidateEnvironment(editor)"
                                                      IsSecret="false"
                                                      OnToggle="() => MakeSecret(entry)"
                                                      OnRemove="() => RemoveVariable(editor, entry)" />
@@ -177,7 +180,10 @@
                             @foreach (var variable in editor.Environment.Entries.Where(entry => entry.Secret))
                             {
                                 var entry = variable;
-                                <AgentEnvironmentRow Entry="entry"
+                                <AgentEnvironmentRow @key="entry" @ref="_environmentRows[entry]"
+                                                     Entry="entry"
+                                                     NameError="@EnvironmentNameError(editor, entry)"
+                                                     OnChanged="() => RevalidateEnvironment(editor)"
                                                      IsSecret="true"
                                                      OnToggle="() => MakeVariable(entry)"
                                                      OnRemove="() => RemoveVariable(editor, entry)" />
@@ -224,6 +230,8 @@
 @code {
     private readonly Dictionary<string, InstanceEditor> instanceEditors =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<AgentEnvironmentEntry, AgentEnvironmentRow> _environmentRows = [];
+    private AgentEnvironmentEntry? _pendingEnvironmentFocus;
     private string? _selectedId;
     private bool _adding;
     private string? _newInstanceAdapter;
@@ -234,6 +242,18 @@
 
     private bool HasUnsavedEdits =>
         !string.IsNullOrEmpty(_newInstanceId) || instanceEditors.Values.Any(editor => editor.IsDirty);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_pendingEnvironmentFocus is { } entry)
+        {
+            _pendingEnvironmentFocus = null;
+            if (_environmentRows.TryGetValue(entry, out var row))
+            {
+                await row.FocusNameAsync();
+            }
+        }
+    }
 
     private async Task ConfirmNavigationAsync(LocationChangingContext context)
     {
@@ -286,7 +306,7 @@
             .ToArray();
         foreach (var id in missing)
         {
-            instanceEditors.Remove(id);
+            RemoveEditor(id);
         }
 
         if (_selectedId is not null && SelectedConfig is null)
@@ -314,6 +334,8 @@
         public AgentTransport Transport { get; set; }
         public string Executable { get; set; } = string.Empty;
         public AgentEnvironmentEditor Environment { get; init; } = new();
+        public IReadOnlyDictionary<AgentEnvironmentEntry, AgentEnvironmentNameError> EnvironmentErrors { get; set; } =
+            new Dictionary<AgentEnvironmentEntry, AgentEnvironmentNameError>();
         public bool Saving { get; set; }
 
         public bool IsDirty => _savedFields != CaptureFields() ||
@@ -446,8 +468,36 @@
         entry.Secret = false;
     }
 
-    private static void RemoveVariable(InstanceEditor editor, AgentEnvironmentEntry entry) =>
+    private void RemoveVariable(InstanceEditor editor, AgentEnvironmentEntry entry)
+    {
         editor.Environment.Remove(entry);
+        _environmentRows.Remove(entry);
+        RevalidateEnvironment(editor);
+    }
+
+    private void RemoveEditor(string id)
+    {
+        if (instanceEditors.Remove(id, out var editor))
+        {
+            foreach (var entry in editor.Environment.Entries)
+            {
+                _environmentRows.Remove(entry);
+            }
+        }
+    }
+
+    private static void RevalidateEnvironment(InstanceEditor editor)
+    {
+        if (editor.EnvironmentErrors.Count > 0)
+        {
+            editor.EnvironmentErrors = editor.Environment.ValidateNames();
+        }
+    }
+
+    private static string? EnvironmentNameError(InstanceEditor editor, AgentEnvironmentEntry entry) =>
+        editor.EnvironmentErrors.TryGetValue(entry, out var error)
+            ? Loc.Get(error == AgentEnvironmentNameError.Missing ? "AgentEnvNameRequired" : "AgentEnvNameDuplicate")
+            : null;
 
     private string Capabilities(EffectiveAgentConfig config) =>
         $"{Loc.Get("AgentAikoAccess")}: {string.Join(", ", config.Capabilities.AikoAccess ?? [])}; " +
@@ -461,6 +511,17 @@
         if (Save is null || !instanceEditors.TryGetValue(config.Id, out var editor) || editor.Saving)
         {
             return;
+        }
+
+        _message = null;
+        if (editor.Transport == AgentTransport.Acp)
+        {
+            editor.EnvironmentErrors = editor.Environment.ValidateNames();
+            if (editor.EnvironmentErrors.Count > 0)
+            {
+                _pendingEnvironmentFocus = editor.EnvironmentErrors.Keys.OrderBy(entry => entry.Secret).First();
+                return;
+            }
         }
 
         var acp = editor.Transport == AgentTransport.Acp
@@ -579,7 +640,7 @@
         var removed = await Remove(config.Id);
         if (removed)
         {
-            instanceEditors.Remove(config.Id);
+            RemoveEditor(config.Id);
             _message = Loc.Get("AgentResetDone");
             _hasError = false;
         }

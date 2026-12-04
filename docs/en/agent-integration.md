@@ -466,6 +466,9 @@ back keeps the stored value, while a key left out is removed. A public key sent 
 so reclassifying a secret as a variable never publishes it. Aiko does not write environment values into logs,
 delivery records or error text.
 
+A row with a value needs a name. Names must be unique across variables and secrets. Leading and trailing
+spaces are ignored, and names that differ only in case count as the same.
+
 ### Transports
 
 - `command` - the agent takes the command from the queue, exactly as before. This is always available and is

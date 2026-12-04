@@ -2,13 +2,15 @@
    secret; the toggle moves it to the other section, and a secret value stays masked until replaced. *@
 <FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.XSmall">
     <AikoField Label="@Loc.Get("AgentEnvironmentKey")"
+               @ref="_name"
+               ErrorText="@NameError"
                Value="@Entry.Key"
-               ValueChanged="value => Entry.Key = value ?? string.Empty" />
+               ValueChanged="SetNameAsync" />
     <AikoField Label="@Loc.Get("AgentEnvironmentValue")"
                Type="@(IsSecret ? "password" : "text")"
                Hint="@(IsSecret && Entry.Value == AgentConfig.SecretSentinel ? Loc.Get("AgentSecretStored") : null)"
                Value="@Entry.Value"
-               ValueChanged="value => Entry.Value = value ?? string.Empty" />
+               ValueChanged="SetValueAsync" />
     <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
                  OnClick="() => OnToggle.InvokeAsync()">
         @(IsSecret ? Loc.Get("AgentEnvMakeVariable") : Loc.Get("AgentEnvMakeSecret"))
@@ -20,11 +22,31 @@
 </FlareStack>
 
 @code {
+    private AikoField? _name;
+
     [Parameter] public AgentEnvironmentEntry Entry { get; set; } = new();
 
     [Parameter] public bool IsSecret { get; set; }
 
+    [Parameter] public string? NameError { get; set; }
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
     [Parameter] public EventCallback OnToggle { get; set; }
 
     [Parameter] public EventCallback OnRemove { get; set; }
+
+    internal ValueTask FocusNameAsync() => _name?.FocusAsync() ?? ValueTask.CompletedTask;
+
+    private Task SetNameAsync(string? value)
+    {
+        Entry.Key = value ?? string.Empty;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task SetValueAsync(string? value)
+    {
+        Entry.Value = value ?? string.Empty;
+        return OnChanged.InvokeAsync();
+    }
 }

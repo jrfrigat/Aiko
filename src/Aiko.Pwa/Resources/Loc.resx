@@ -1143,6 +1143,12 @@
   <data name="AgentSecretStored" xml:space="preserve">
     <value>A secret is saved. Keep this field unchanged to retain it, or replace it with a new value.</value>
   </data>
+  <data name="AgentEnvNameRequired" xml:space="preserve">
+    <value>Enter a name for this value.</value>
+  </data>
+  <data name="AgentEnvNameDuplicate" xml:space="preserve">
+    <value>Use a different name. Names are shared by variables and secrets, regardless of case.</value>
+  </data>
   <data name="AgentEnvVariables" xml:space="preserve">
     <value>Variables</value>
   </data>
