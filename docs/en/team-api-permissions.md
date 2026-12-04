@@ -31,6 +31,7 @@ sync with the code. The relay surface after the block is planned and is not chec
 | `/api/v1/projects/{}/reindex` | POST | `maintainer` | project | 401/403/404 |
 | `/api/v1/projects/{}/settings` | GET, PUT | `viewer` / `maintainer` | project | 401/403/404 |
 | `/api/v1/projects/{}/settings/document` | GET, PUT | `viewer` / `maintainer` | project | 401/403/404 |
+| `/api/v1/settings/user` | GET, PUT | `viewer` / `instance-admin` | installation settings | 401/403/404 |
 
 ### Cards, artifacts and discussion
 

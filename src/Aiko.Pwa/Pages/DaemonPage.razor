@@ -89,6 +89,45 @@
         </FlareStack>
     </FlarePaper>
 
+    @* The installation-level launch mode: the level below a project. A project or a stage may state its
+       own; this is what both inherit when they state none, and it is the person's decision, not an agent's. *@
+    <FlarePaper Elevation="0" Padding="FlareSpacing.Large" Square="true" Class="aiko-panel">
+        <FlareStack Gap="FlareSpacing.Medium">
+            <FlareStack Row="true" Align="FlareAlignItems.Start" Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.Small">
+                <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.Small">
+                    <span class="aiko-panel__icon aiko-panel__icon--primary">
+                        <FlareIconView Value="@MaterialDesign3Icons.Regular.PlayArrow" />
+                    </span>
+                    <FlareStack Gap="FlareSpacing.None">
+                        <FlareText Element="h2" Typo="TypographyScale.TitleMedium">@Loc.Get("LaunchMode")</FlareText>
+                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                            @Loc.Get("LaunchModeHint")
+                        </FlareText>
+                    </FlareStack>
+                </FlareStack>
+            </FlareStack>
+            <AikoSelectField Label="@Loc.Get("LaunchMode")"
+                             Value="@_userLaunchMode.ToString()"
+                             ValueChanged="OnUserLaunchModeChanged">
+                <option value="Manual">@Loc.Get("LaunchModeManual")</option>
+                <option value="ManualConfirm">@Loc.Get("LaunchModeManualConfirm")</option>
+                <option value="Automatic">@Loc.Get("LaunchModeAutomatic")</option>
+            </AikoSelectField>
+            <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Wrap="true">
+                <FlareButton Variant="ButtonVariant.Tonal" Disabled="@_savingUserLaunch" OnClick="SaveUserLaunchModeAsync">
+                    <ChildContent>@Loc.Get("SaveLaunchMode")</ChildContent>
+                </FlareButton>
+                @if (_userLaunchMessage is { Length: > 0 } userLaunchMessage)
+                {
+                    <FlareText Element="span" Typo="TypographyScale.LabelSmall"
+                               Color="@(_userLaunchError ? FlareColor.Error : FlareColor.Tertiary)">
+                        @userLaunchMessage
+                    </FlareText>
+                }
+            </FlareStack>
+        </FlareStack>
+    </FlarePaper>
+
     @* The bridges: one card per adapter, saying whether the agent exists on this machine and whether Aiko
        has written its configuration. The two are independent, which is the point of the card. *@
     <FlarePaper Elevation="0" Padding="FlareSpacing.Large" Square="true" Class="aiko-panel">
@@ -247,6 +286,10 @@
     private string? _busyAdapterId;
     private string? _message;
     private bool _hasError;
+    private AgentLaunchMode _userLaunchMode = AgentLaunchMode.Manual;
+    private bool _savingUserLaunch;
+    private string? _userLaunchMessage;
+    private bool _userLaunchError;
 
     /// <summary>
     /// The agents' own configurations that record an endpoint the daemon no longer listens on, taken from
@@ -262,7 +305,77 @@
     /// </summary>
     private IReadOnlyList<DiagnosticFinding> Credential { get; set; } = [];
 
-    protected override async Task OnInitializedAsync() => await LoadDriftAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDriftAsync();
+        await LoadUserLaunchModeAsync();
+    }
+
+    /// <summary>Reads the installation-level launch mode; the safe default stays if the read fails.</summary>
+    private async Task LoadUserLaunchModeAsync()
+    {
+        try
+        {
+            var view = await Http.GetFromJsonAsync<AppSettingsView>("api/v1/settings/user", PwaJson.Options);
+            if (view is not null)
+            {
+                _userLaunchMode = view.EffectiveLaunch.AgentLaunchMode;
+            }
+        }
+        catch (Exception)
+        {
+            // The default Manual is the safe answer; a real failure is reported when the person saves.
+        }
+    }
+
+    private void OnUserLaunchModeChanged(string? value)
+    {
+        if (Enum.TryParse<AgentLaunchMode>(value, out var mode))
+        {
+            _userLaunchMode = mode;
+        }
+    }
+
+    private async Task SaveUserLaunchModeAsync()
+    {
+        _savingUserLaunch = true;
+        _userLaunchMessage = null;
+        _userLaunchError = false;
+        try
+        {
+            using var response = await Http.PutAsJsonAsync(
+                "api/v1/settings/user",
+                new
+                {
+                    schemaVersion = AppSettings.CurrentSchemaVersion,
+                    launch = new { agentLaunchMode = _userLaunchMode.ToString() }
+                },
+                PwaJson.Options);
+            if (!response.IsSuccessStatusCode)
+            {
+                _userLaunchMessage = await ApiFailure.ReadAsync(response);
+                _userLaunchError = true;
+                return;
+            }
+
+            var view = await response.Content.ReadFromJsonAsync<AppSettingsView>(PwaJson.Options);
+            if (view is not null)
+            {
+                _userLaunchMode = view.EffectiveLaunch.AgentLaunchMode;
+            }
+
+            _userLaunchMessage = Loc.Get("SettingsSaved");
+        }
+        catch (Exception exception)
+        {
+            _userLaunchMessage = FailureText.Describe(exception);
+            _userLaunchError = true;
+        }
+        finally
+        {
+            _savingUserLaunch = false;
+        }
+    }
 
     /// <summary>
     /// The MCP endpoint an agent connects to: the daemon plus the open project, when one is open. It carries

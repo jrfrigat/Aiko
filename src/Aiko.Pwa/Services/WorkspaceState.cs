@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Aiko.Application.Agents;
 using Aiko.Application.Contracts;
 using Aiko.Domain.Cards;
@@ -166,6 +167,9 @@ internal sealed class WorkspaceState : IAsyncDisposable
 
     /// <summary>Bumped on every execution event, so the card drawer re-reads its timeline.</summary>
     public int ExecutionPulse { get; private set; }
+
+    /// <summary>Raised for every agent log line received over the project stream.</summary>
+    public event Func<ExecutionLogLine, Task>? ExecutionLogReceived;
 
     /// <summary>Raised whenever the snapshot above changed; subscribers re-render.</summary>
     public event Func<Task>? Changed;
@@ -997,6 +1001,13 @@ internal sealed class WorkspaceState : IAsyncDisposable
                 ExecutionPulse++;
                 await NotifyAsync();
                 break;
+            case AikoEventTypes.ExecutionLog:
+                if (ReadLogLine(@event) is { } line && ExecutionLogReceived is { } logHandler)
+                {
+                    await logHandler(line);
+                }
+
+                break;
             case AikoEventTypes.CommandsUpdated:
                 // The queue is what the card page draws beside the button that placed a command, so a
                 // command an agent took has to reach the screen that is watching it - otherwise "waiting"
@@ -1008,6 +1019,19 @@ internal sealed class WorkspaceState : IAsyncDisposable
 
                 await NotifyAsync();
                 break;
+        }
+    }
+
+    /// <summary>Reads the line an <c>execution.log</c> event carries, or null when it is not one.</summary>
+    private static ExecutionLogLine? ReadLogLine(AikoEvent @event)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ExecutionLogLine>(@event.PayloadJson, PwaJson.Options);
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 

@@ -446,6 +446,14 @@
                         }
                     </AikoSelectField>
                 </div>
+                <AikoSelectField Label="@Loc.Get("LaunchMode")"
+                                 Value="@(stage.AgentLaunchMode?.ToString() ?? string.Empty)"
+                                 ValueChanged="value => stage.AgentLaunchMode = ParseLaunchMode(value)">
+                    <option value="">@Loc.Get("LaunchModeInherit")</option>
+                    <option value="Manual">@Loc.Get("LaunchModeManual")</option>
+                    <option value="ManualConfirm">@Loc.Get("LaunchModeManualConfirm")</option>
+                    <option value="Automatic">@Loc.Get("LaunchModeAutomatic")</option>
+                </AikoSelectField>
                 @* How the column is drawn: the icon and the colour the board paints on this stage. Both are
                    optional - an unset stage keeps the positional default - so a project that never touches
                    them looks exactly as it did before the choice existed. *@
@@ -1452,6 +1460,10 @@
         (lines ?? string.Empty)
             .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToArray();
+
+    /// <summary>Reads the stage's launch mode, or null when it inherits the level above.</summary>
+    private static AgentLaunchMode? ParseLaunchMode(string? value) =>
+        Enum.TryParse<AgentLaunchMode>(value, out var mode) ? mode : null;
 
     private sealed class StageDraft
     {

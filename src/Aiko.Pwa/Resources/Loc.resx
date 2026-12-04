@@ -171,6 +171,57 @@
   <data name="EstimateAgent" xml:space="preserve">
     <value>Who estimates</value>
   </data>
+  <data name="LaunchInstance" xml:space="preserve">
+    <value>Agent instance</value>
+  </data>
+  <data name="LaunchAgent" xml:space="preserve">
+    <value>Launch agent</value>
+  </data>
+  <data name="LiveLog" xml:space="preserve">
+    <value>Live log</value>
+  </data>
+  <data name="LogFollow" xml:space="preserve">
+    <value>Follow</value>
+  </data>
+  <data name="LogEmpty" xml:space="preserve">
+    <value>No agent output yet.</value>
+  </data>
+  <data name="AttemptStarted" xml:space="preserve">
+    <value>Started</value>
+  </data>
+  <data name="AttemptFinished" xml:space="preserve">
+    <value>Finished</value>
+  </data>
+  <data name="AttemptExitReason" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="LaunchMode" xml:space="preserve">
+    <value>Agent launch</value>
+  </data>
+  <data name="LaunchModeHint" xml:space="preserve">
+    <value>How Aiko starts agents: by hand, after a confirmation, or automatically.</value>
+  </data>
+  <data name="LaunchModeInherit" xml:space="preserve">
+    <value>Inherit</value>
+  </data>
+  <data name="LaunchModeManual" xml:space="preserve">
+    <value>Manual</value>
+  </data>
+  <data name="LaunchModeManualConfirm" xml:space="preserve">
+    <value>Ask before launch</value>
+  </data>
+  <data name="LaunchModeAutomatic" xml:space="preserve">
+    <value>Automatic</value>
+  </data>
+  <data name="SaveLaunchMode" xml:space="preserve">
+    <value>Save launch mode</value>
+  </data>
+  <data name="AgentEnabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="AgentPriority" xml:space="preserve">
+    <value>Priority</value>
+  </data>
   <data name="EstimateCard" xml:space="preserve">
     <value>Ask to estimate</value>
   </data>

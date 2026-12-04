@@ -378,6 +378,85 @@ public sealed class RazorMarkupSpecs
     }
 
     [Fact]
+    public void The_card_starts_a_configured_instance_and_shows_its_live_log()
+    {
+        var root = FindRepositoryRoot();
+        var inspector = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "CardInspector.razor"));
+        var state = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Services", "WorkspaceState.cs"));
+
+        // Starting names a configured instance, not only an adapter: the instance is what carries the
+        // environment that turns one Claude Code into Claude, Claude DeepSeek or Claude local.
+        Assert.Contains("LaunchInstances", inspector, StringComparison.Ordinal);
+        Assert.Contains(
+            "StartStageRequest(Card.StageId, SelectedAdapterId, _stageInstance)",
+            inspector,
+            StringComparison.Ordinal);
+        Assert.Contains("LaunchRunAsync", inspector, StringComparison.Ordinal);
+        Assert.Contains("\"launch\"", inspector, StringComparison.Ordinal);
+
+        // The log arrives live from the project stream and is paged from the execution's own endpoint.
+        Assert.Contains("ExecutionLogReceived", state, StringComparison.Ordinal);
+        Assert.Contains("ExecutionLog", state, StringComparison.Ordinal);
+        Assert.Contains("aikoScrollToBottom", inspector, StringComparison.Ordinal);
+        Assert.Contains("/log?after=", inspector, StringComparison.Ordinal);
+        Assert.Contains("AttemptStarted", inspector, StringComparison.Ordinal);
+
+        foreach (var resource in new[] { "Loc.resx", "Loc.ru.resx" })
+        {
+            var resx = File.ReadAllText(
+                Path.Combine(root, "src", "Aiko.Pwa", "Resources", resource));
+            foreach (var key in new[]
+                     {
+                         "LaunchInstance", "LaunchAgent", "LiveLog", "LogFollow", "LogEmpty",
+                         "AttemptStarted", "AttemptFinished", "AttemptExitReason"
+                     })
+            {
+                Assert.Contains($"name=\"{key}\"", resx, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void Launch_mode_is_edited_at_the_project_stage_and_installation_levels()
+    {
+        var root = FindRepositoryRoot();
+        var settings = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "SettingsEditor.razor"));
+        var workflow = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "WorkflowInspector.razor"));
+        var daemon = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "DaemonPage.razor"));
+        var projectSettings = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "ProjectSettingsPage.razor"));
+
+        Assert.Contains("_launchMode", settings, StringComparison.Ordinal);
+        Assert.Contains("new LaunchSettings(launchMode)", settings, StringComparison.Ordinal);
+        Assert.Contains("stage.AgentLaunchMode", workflow, StringComparison.Ordinal);
+        Assert.Contains("ParseLaunchMode", workflow, StringComparison.Ordinal);
+        Assert.Contains("api/v1/settings/user", daemon, StringComparison.Ordinal);
+        Assert.Contains("SaveUserLaunchModeAsync", daemon, StringComparison.Ordinal);
+        Assert.Contains("AgentEnabled", projectSettings, StringComparison.Ordinal);
+        Assert.Contains("AgentPriority", projectSettings, StringComparison.Ordinal);
+
+        foreach (var resource in new[] { "Loc.resx", "Loc.ru.resx" })
+        {
+            var resx = File.ReadAllText(
+                Path.Combine(root, "src", "Aiko.Pwa", "Resources", resource));
+            foreach (var key in new[]
+                     {
+                         "LaunchMode", "LaunchModeHint", "LaunchModeInherit", "LaunchModeManual",
+                         "LaunchModeManualConfirm", "LaunchModeAutomatic", "SaveLaunchMode",
+                         "AgentEnabled", "AgentPriority"
+                     })
+            {
+                Assert.Contains($"name=\"{key}\"", resx, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
     public void The_settings_screen_offers_the_scope_expansion_policy()
     {
         var root = FindRepositoryRoot();

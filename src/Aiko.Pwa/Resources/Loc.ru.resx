@@ -171,6 +171,57 @@
   <data name="EstimateAgent" xml:space="preserve">
     <value>Кто оценивает</value>
   </data>
+  <data name="LaunchInstance" xml:space="preserve">
+    <value>Экземпляр агента</value>
+  </data>
+  <data name="LaunchAgent" xml:space="preserve">
+    <value>Запустить агента</value>
+  </data>
+  <data name="LiveLog" xml:space="preserve">
+    <value>Живой лог</value>
+  </data>
+  <data name="LogFollow" xml:space="preserve">
+    <value>Следовать</value>
+  </data>
+  <data name="LogEmpty" xml:space="preserve">
+    <value>Вывода агента пока нет.</value>
+  </data>
+  <data name="AttemptStarted" xml:space="preserve">
+    <value>Начат</value>
+  </data>
+  <data name="AttemptFinished" xml:space="preserve">
+    <value>Завершён</value>
+  </data>
+  <data name="AttemptExitReason" xml:space="preserve">
+    <value>Выход</value>
+  </data>
+  <data name="LaunchMode" xml:space="preserve">
+    <value>Запуск агента</value>
+  </data>
+  <data name="LaunchModeHint" xml:space="preserve">
+    <value>Как Aiko запускает агентов: вручную, после подтверждения или автоматически.</value>
+  </data>
+  <data name="LaunchModeInherit" xml:space="preserve">
+    <value>Наследовать</value>
+  </data>
+  <data name="LaunchModeManual" xml:space="preserve">
+    <value>Вручную</value>
+  </data>
+  <data name="LaunchModeManualConfirm" xml:space="preserve">
+    <value>С подтверждением</value>
+  </data>
+  <data name="LaunchModeAutomatic" xml:space="preserve">
+    <value>Автоматически</value>
+  </data>
+  <data name="SaveLaunchMode" xml:space="preserve">
+    <value>Сохранить режим запуска</value>
+  </data>
+  <data name="AgentEnabled" xml:space="preserve">
+    <value>Включён</value>
+  </data>
+  <data name="AgentPriority" xml:space="preserve">
+    <value>Приоритет</value>
+  </data>
   <data name="EstimateCard" xml:space="preserve">
     <value>Попросить оценить</value>
   </data>

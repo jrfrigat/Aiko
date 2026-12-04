@@ -1817,6 +1817,24 @@ html.flare-mode-dark .splash-mark i {
     min-height: var(--aiko-skeleton-chart-size);
 }
 
+/* The agent log of a run: monospace, bounded, and scrollable; the page keeps it in its own panel so a
+   long turn does not push the controls off the screen. */
+.aiko-log {
+    max-height: 20rem;
+    overflow: auto;
+    padding: var(--flare-spacing-2, 0.5rem);
+    background: var(--flare-color-surface-container-low);
+    font-family: var(--aiko-font-mono, monospace);
+    font-size: 0.75rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.aiko-log__line {
+    min-height: 1em;
+}
+
 /* Motion here is decoration: the live pulse, the drag affordances and the state transitions all say the
    same thing without moving, so a reader whose system asks for less motion gets a still interface - the
    state stays correct and only the movement goes. */

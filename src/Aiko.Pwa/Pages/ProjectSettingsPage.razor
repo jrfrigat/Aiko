@@ -67,6 +67,17 @@ else
                                 <AikoField Label="@Loc.Get("AgentDisplayName")"
                                            Value="@editor.DisplayName"
                                            ValueChanged="value => editor.DisplayName = value ?? string.Empty" />
+                                <FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.Small" Wrap="true">
+                                    <label class="aiko-check-chip">
+                                        <input type="checkbox"
+                                               checked="@editor.Enabled"
+                                               @onchange="e => editor.Enabled = (bool)(e.Value ?? false)" />
+                                        @Loc.Get("AgentEnabled")
+                                    </label>
+                                    <AikoNumberField Label="@Loc.Get("AgentPriority")"
+                                                     Value="@editor.Priority"
+                                                     ValueChanged="value => editor.Priority = (int)(value ?? 0)" />
+                                </FlareStack>
                                 <AikoSelectField Label="@Loc.Get("AgentTransport")"
                                                  Value="@editor.Transport.ToString()"
                                                  ValueChanged="value => SelectTransport(editor, value)">
@@ -208,6 +219,8 @@ else
     {
         public string AdapterId { get; init; } = string.Empty;
         public string DisplayName { get; set; } = string.Empty;
+        public bool Enabled { get; set; } = true;
+        public int Priority { get; set; }
         public AgentTransport Transport { get; set; }
         public string Executable { get; set; } = string.Empty;
         public AgentEnvironmentEditor Environment { get; init; } = new();
@@ -250,6 +263,8 @@ else
         {
             AdapterId = config.AdapterId ?? config.Id,
             DisplayName = config.DisplayName ?? config.Id,
+            Enabled = config.Enabled,
+            Priority = config.Priority,
             Transport = config.Transport,
             Executable = config.Acp?.Executable ?? string.Empty,
             Environment = AgentEnvironmentEditor.Load(config.Acp?.Environment)
@@ -308,6 +323,8 @@ else
                 DisplayName: string.IsNullOrWhiteSpace(editor.DisplayName)
                     ? null
                     : editor.DisplayName.Trim(),
+                Enabled: editor.Enabled,
+                Priority: editor.Priority,
                 Transport: editor.Transport,
                 Acp: acp));
     }
@@ -345,6 +362,8 @@ else
             new AgentConfig(
                 Id: id,
                 AdapterId: adapterId,
+                Enabled: true,
+                Priority: 0,
                 Transport: defaultInstance?.Transport,
                 Acp: defaultInstance?.Acp is { } acp
                     ? new AgentAcpConfig(Executable: acp.Executable, Args: acp.Args)

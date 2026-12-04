@@ -37,6 +37,16 @@ internal static class SettingsEndpoints
     };
 
     /// <summary>
+    /// The installation document is deliberately narrower than a project's: it carries the launch mode and
+    /// nothing else, so the one machine-wide setting cannot become a second home for execution policies.
+    /// </summary>
+    private static readonly HashSet<string> UserDocumentFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "schemaVersion",
+        "launch"
+    };
+
+    /// <summary>
     /// Reads request bodies the way the JSON endpoints write them - the source-generated context this host
     /// serves every other body with - and refuses an unmapped member at any depth, so a field misspelled
     /// inside a section is a refusal too and not a value silently dropped.
@@ -115,6 +125,33 @@ internal static class SettingsEndpoints
                 var view = await settings.LoadAsync(projectId, cancellationToken);
                 return TypedResults.Ok(view.Snapshot ?? document);
             });
+
+        // The installation level: the launch mode sits below every project, and the document that carries
+        // it is narrower on purpose - the rest of the settings belong to the project that runs with them.
+        app.MapGet(
+            "/api/v1/settings/user",
+            async (IAppSettingsService settings, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await settings.LoadAsync(null, cancellationToken)));
+        app.MapPut(
+            "/api/v1/settings/user",
+            async Task<IResult> (
+                HttpRequest request,
+                IAppSettingsService settings,
+                CancellationToken cancellationToken) =>
+            {
+                var (document, refusal) = await ReadDocumentAsync(
+                    request,
+                    UserDocumentFields,
+                    "schemaVersion and launch",
+                    cancellationToken);
+                if (document is null)
+                {
+                    return Results.BadRequest(new ErrorResponse(refusal!));
+                }
+
+                await settings.SaveUserAsync(document, cancellationToken);
+                return TypedResults.Ok(await settings.LoadAsync(null, cancellationToken));
+            });
     }
 
     /// <summary>The document a project that states nothing answers with.</summary>
@@ -130,8 +167,19 @@ internal static class SettingsEndpoints
     /// does not declare, so a body of the wrong shape used to bind to an all-null document and overwrite the
     /// project's settings with it, which is how a read-then-write round trip emptied a project.
     /// </remarks>
+    private static ValueTask<(AppSettings? Document, string? Refusal)> ReadDocumentAsync(
+        HttpRequest request,
+        CancellationToken cancellationToken) =>
+        ReadDocumentAsync(
+            request,
+            DocumentFields,
+            "schemaVersion, execution, priority, crossProject, release, memorySearch and launch",
+            cancellationToken);
+
     private static async ValueTask<(AppSettings? Document, string? Refusal)> ReadDocumentAsync(
         HttpRequest request,
+        IReadOnlySet<string> fields,
+        string allowedDescription,
         CancellationToken cancellationToken)
     {
         JsonDocument parsed;
@@ -154,12 +202,11 @@ internal static class SettingsEndpoints
 
             foreach (var property in body.EnumerateObject())
             {
-                if (!DocumentFields.Contains(property.Name))
+                if (!fields.Contains(property.Name))
                 {
                     return (null,
-                        $"Unknown settings field '{property.Name}'. A document states schemaVersion, "
-                        + "execution, priority, crossProject, release, memorySearch and launch; the resolved "
-                        + "view is read from GET /settings and is not a document.");
+                        $"Unknown settings field '{property.Name}'. A document states {allowedDescription}; "
+                        + "the resolved view is read from GET /settings and is not a document.");
                 }
             }
 

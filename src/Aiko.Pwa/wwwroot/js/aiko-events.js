@@ -179,6 +179,15 @@ window.aikoScrollIntoView = function (element) {
     element.scrollIntoView({ block: 'start', behavior: 'smooth' });
 };
 
+// Keeps a live log at its newest line while the person is following it. The panel owns the scrolling
+// element; this only moves it, so the page does not need a second copy of the layout knowledge.
+window.aikoScrollToBottom = function (element) {
+    if (!element) {
+        return;
+    }
+    element.scrollTop = element.scrollHeight;
+};
+
         }
     }).catch(function () {});
 };

@@ -49,6 +49,8 @@ namespace Aiko.Pwa.Services;
 [JsonSerializable(typeof(PrioritySettings))]
 [JsonSerializable(typeof(StageExecution))]
 [JsonSerializable(typeof(IReadOnlyList<StageExecution>))]
+[JsonSerializable(typeof(ExecutionLogLine))]
+[JsonSerializable(typeof(IReadOnlyList<ExecutionLogLine>))]
 [JsonSerializable(typeof(CardCommand))]
 [JsonSerializable(typeof(IReadOnlyList<CardCommand>))]
 [JsonSerializable(typeof(AgentConfig))]

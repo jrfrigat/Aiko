@@ -242,6 +242,20 @@ else
                         </div>
 
                         <FlareStack Class="aiko-tile" Gap="FlareSpacing.XSmall">
+                            <AikoSelectField Label="@Loc.Get("LaunchMode")"
+                                             Value="@(_launchMode?.ToString() ?? string.Empty)"
+                                             ValueChanged="OnLaunchModeChanged">
+                                <option value="">@Loc.Get("LaunchModeInherit")</option>
+                                <option value="Manual">@Loc.Get("LaunchModeManual")</option>
+                                <option value="ManualConfirm">@Loc.Get("LaunchModeManualConfirm")</option>
+                                <option value="Automatic">@Loc.Get("LaunchModeAutomatic")</option>
+                            </AikoSelectField>
+                            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                                @Loc.Get("LaunchModeHint")
+                            </FlareText>
+                        </FlareStack>
+
+                        <FlareStack Class="aiko-tile" Gap="FlareSpacing.XSmall">
                             <FlareStack Gap="FlareSpacing.None">
                                 <FlareText Element="span" Typo="TypographyScale.LabelSmall" Weight="FontWeight.SemiBold">
                                     @Loc.Get("ScopeOverlap")
@@ -956,6 +970,7 @@ else
     private AppSettingsView? _view;
     private ProjectTemplate? _template;
     private WorkspaceMode _workspaceMode = WorkspaceMode.Shared;
+    private AgentLaunchMode? _launchMode;
     private int _maxRuns = 1;
     private ActionPolicy _scopePolicy = ActionPolicy.Ask;
     private ActionPolicy _scopeExpansionPolicy = ActionPolicy.Ask;
@@ -1081,6 +1096,7 @@ else
         var own = view.Snapshot;
         var execution = own?.Execution ?? view.EffectiveExecution;
         _workspaceMode = execution.WorkspaceMode;
+        _launchMode = own?.Launch?.AgentLaunchMode;
         _maxRuns = execution.MaxConcurrentRuns;
         _scopePolicy = execution.ScopeOverlapPolicy;
         _scopeExpansionPolicy = execution.ScopeExpansionPolicy;
@@ -1221,6 +1237,9 @@ else
     /// Builds and saves the global document. Both sections travel together: the settings file is
     /// replaced as a whole, so sending one section alone would drop the other.
     /// </summary>
+    private void OnLaunchModeChanged(string? value) =>
+        _launchMode = Enum.TryParse<AgentLaunchMode>(value, out var mode) ? mode : null;
+
     private async Task SaveAsync()
     {
         if (OwnWeight + ParentWeight == 0)
@@ -1323,9 +1342,7 @@ else
                         string.IsNullOrWhiteSpace(_memorySearchModelId) ? null : _memorySearchModelId.Trim(),
                         _view?.Snapshot?.MemorySearch?.MinimumScore
                             ?? MemorySearchSettings.SafeDefault.MinimumScore),
-                    // The launch mode has its own controls on the card and the workflow editor; this form keeps
-                    // whatever the level stores rather than resetting a setting it does not edit.
-                    _view?.Snapshot?.Launch),
+                    _launchMode is { } launchMode ? new LaunchSettings(launchMode) : null),
                 PwaJson.Options);
             if (!response.IsSuccessStatusCode)
             {

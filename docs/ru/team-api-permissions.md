@@ -31,6 +31,7 @@ Relay-поверхность после блока — планируемая и
 | `/api/v1/projects/{}/reindex` | POST | `maintainer` | проект | 401/403/404 |
 | `/api/v1/projects/{}/settings` | GET, PUT | `viewer` / `maintainer` | проект | 401/403/404 |
 | `/api/v1/projects/{}/settings/document` | GET, PUT | `viewer` / `maintainer` | проект | 401/403/404 |
+| `/api/v1/settings/user` | GET, PUT | `viewer` / `instance-admin` | настройки установки | 401/403/404 |
 
 ### Карточки, артефакты и обсуждение
 

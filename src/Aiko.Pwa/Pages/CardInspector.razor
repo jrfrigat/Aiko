@@ -1,6 +1,7 @@
 @inject HttpClient Http
 @inject WorkspaceState State
 @inject IJSRuntime Js
+@implements IAsyncDisposable
 
 @* Unsaved edits are not left behind by a click: a link inside the app asks first, and closing or reloading the
    tab gets the browser's own prompt. *@
@@ -579,9 +580,21 @@
                                             </FlareText>
                                         }
                                     </FlareStack>
-                                    @if (Agents.Count > 0)
+                                    @if (LaunchInstances.Count > 0)
                                     {
-                                        <AikoSelectField Label="@Loc.Get("EstimateAgent")"
+                                        <AikoSelectField Label="@Loc.Get("LaunchInstance")"
+                                                         Value="@_stageInstance"
+                                                         ValueChanged="SelectInstance">
+                                            @foreach (var instance in LaunchInstances)
+                                            {
+                                                var option = instance;
+                                                <option value="@option.Id">@(option.DisplayName ?? option.Id)</option>
+                                            }
+                                        </AikoSelectField>
+                                    }
+                                    else if (Agents.Count > 0)
+                                    {
+                                        <AikoSelectField Label="@Loc.Get("LaunchInstance")"
                                                          Value="@_stageAgent"
                                                          ValueChanged="value => _stageAgent = value">
                                             @foreach (var agent in Agents)
@@ -630,6 +643,16 @@
                                             }
                                             @if (run.State is StageExecutionState.WaitingForUser)
                                             {
+                                                @if (run.ProgressSummary?.StartsWith(
+                                                        "Waiting for launch confirmation",
+                                                        StringComparison.Ordinal) == true)
+                                                {
+                                                    <FlareButton Variant="ButtonVariant.Tonal"
+                                                                 Disabled="@_acting"
+                                                                 OnClick="LaunchRunAsync">
+                                                        <ChildContent>@Loc.Get("LaunchAgent")</ChildContent>
+                                                    </FlareButton>
+                                                }
                                                 @if (run.RequestedScopeFiles.Count > 0)
                                                 {
                                                     <FlareButton Variant="ButtonVariant.Outlined"
@@ -657,6 +680,39 @@
                                             </FlareText>
                                         }
                                     </FlareStack>
+                                </FlareStack>
+                            </FlarePaper>
+                            <FlarePaper Elevation="0" Padding="FlareSpacing.Large" Square="true" Class="aiko-panel">
+                                <FlareStack Gap="FlareSpacing.Small">
+                                    <FlareStack Row="true" Align="FlareAlignItems.Center"
+                                                Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.Small">
+                                        <FlareText Element="h3" Typo="TypographyScale.TitleSmall">@Loc.Get("LiveLog")</FlareText>
+                                        <FlareToggleButton Toggled="@_logFollow"
+                                                           ToggledChanged="value => _logFollow = value">
+                                            <ChildContent>@Loc.Get("LogFollow")</ChildContent>
+                                        </FlareToggleButton>
+                                    </FlareStack>
+                                    @if (_logError is { Length: > 0 } logError)
+                                    {
+                                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.Error">
+                                            @logError
+                                        </FlareText>
+                                    }
+                                    @if (_logLines.Count == 0)
+                                    {
+                                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                                            @Loc.Get("LogEmpty")
+                                        </FlareText>
+                                    }
+                                    else
+                                    {
+                                        <div class="aiko-log" @ref="_logElement">
+                                            @foreach (var line in _logLines)
+                                            {
+                                                <div class="aiko-log__line">@line.Text</div>
+                                            }
+                                        </div>
+                                    }
                                 </FlareStack>
                             </FlarePaper>
                             <FlareStack Gap="FlareSpacing.Medium">
@@ -694,11 +750,31 @@
                                                 }
                                                 @foreach (var attempt in execution.Attempts)
                                                 {
-                                                    <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall" Wrap="true">
-                                                        <FlareText Element="span" Typo="TypographyScale.LabelSmall">@attempt.AgentAdapterId</FlareText>
-                                                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">
-                                                            @attempt.State
+                                                    <FlareStack Gap="FlareSpacing.None">
+                                                        <FlareStack Row="true" Align="FlareAlignItems.Center"
+                                                                    Gap="FlareSpacing.XXSmall" Wrap="true">
+                                                            <FlareText Element="span" Typo="TypographyScale.LabelSmall">
+                                                                @InstanceName(attempt.AgentInstanceId ?? attempt.AgentAdapterId)
+                                                            </FlareText>
+                                                            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant">
+                                                                @attempt.State
+                                                            </FlareText>
+                                                        </FlareStack>
+                                                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                                                            @Loc.Get("AttemptStarted"): @attempt.StartedAt.LocalDateTime
                                                         </FlareText>
+                                                        @if (attempt.FinishedAt is { } finished)
+                                                        {
+                                                            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                                                                @Loc.Get("AttemptFinished"): @finished.LocalDateTime
+                                                            </FlareText>
+                                                        }
+                                                        @if (!string.IsNullOrWhiteSpace(attempt.ExitReason))
+                                                        {
+                                                            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                                                                @Loc.Get("AttemptExitReason"): @attempt.ExitReason
+                                                            </FlareText>
+                                                        }
                                                     </FlareStack>
                                                 }
                                                 @if (execution.Artifacts.Count > 0)
@@ -1409,6 +1485,17 @@
     /// <summary>The agent the steering panel starts, resumes or hands a run to.</summary>
     private string? _stageAgent;
 
+    /// <summary>The configured instance the steering panel starts; null when only adapters are known.</summary>
+    private string? _stageInstance;
+
+    /// <summary>The execution log the panel is showing, page by page.</summary>
+    private IReadOnlyList<ExecutionLogLine> _logLines = [];
+    private string? _logExecutionId;
+    private long _lastLogId;
+    private bool _logFollow = true;
+    private string? _logError;
+    private ElementReference _logElement;
+
     /// <summary>True while a life-cycle action is in flight, so a button cannot be pressed twice.</summary>
     private bool _acting;
     private string? _executionMessage;
@@ -1469,6 +1556,34 @@
         : [.. State.Agents.Select(adapter => new AgentChoice(adapter.Id, adapter.DisplayName))];
 
     private sealed record AgentChoice(string Id, string Name);
+
+    /// <summary>
+    /// The configured instances this stage may start: enabled, and allowed by the stage's own agent list.
+    /// The stage's default adapter is tried first, then the rest by priority.
+    /// </summary>
+    private IReadOnlyList<EffectiveAgentConfig> LaunchInstances => State.AgentConfigs
+        .Where(config => config.Enabled && (Stage?.Allows(config.AdapterId ?? config.Id) ?? true))
+        .OrderByDescending(config => config.AdapterId is { } adapter &&
+            StringComparer.Ordinal.Equals(adapter, Stage?.DefaultAgentAdapterId))
+        .ThenByDescending(config => config.Priority)
+        .ThenBy(config => config.DisplayName ?? config.Id, StringComparer.Ordinal)
+        .ToArray();
+
+    /// <summary>The adapter behind the selected instance, or the explicitly selected adapter.</summary>
+    private string SelectedAdapterId => LaunchInstances
+        .FirstOrDefault(config => StringComparer.Ordinal.Equals(config.Id, _stageInstance))
+        ?.AdapterId
+        ?? _stageAgent
+        ?? string.Empty;
+
+    /// <summary>Selects one configured instance and keeps its adapter beside it.</summary>
+    private void SelectInstance(string? value)
+    {
+        _stageInstance = value;
+        _stageAgent = LaunchInstances
+            .FirstOrDefault(config => StringComparer.Ordinal.Equals(config.Id, value))
+            ?.AdapterId ?? value;
+    }
 
     /// <summary>The command that runs this card's estimate in the chosen agent's terminal.</summary>
     private string EstimateCommand => $"/aiko-estimate {Card.Reference.CardId}";
@@ -2032,7 +2147,8 @@
         }
 
         _estimateAgent ??= Agents.FirstOrDefault()?.Id;
-        _stageAgent ??= Agents.FirstOrDefault()?.Id;
+        _stageInstance ??= LaunchInstances.FirstOrDefault()?.Id;
+        _stageAgent ??= LaunchInstances.FirstOrDefault()?.AdapterId ?? Agents.FirstOrDefault()?.Id;
         _commandAgent ??= AgentChoices.FirstOrDefault()?.Id;
 
         if (cardChanged || _lastRefreshTick != ExecutionRefreshTick)
@@ -2210,6 +2326,7 @@
             _executions = await Http.GetFromJsonAsync<IReadOnlyList<StageExecution>>(
                 $"api/v1/projects/{Uri.EscapeDataString(Card.Reference.ProjectId)}/cards/{Uri.EscapeDataString(Card.Reference.CardId)}/executions",
                 PwaJson.Options) ?? [];
+            await LoadLogAsync();
             // The artifacts are what the definition-of-done checklist is checked against: the card either
             // carries the file the stage asked for or it does not.
             _artifacts = await Http.GetFromJsonAsync<IReadOnlyList<CardArtifactSummary>>(
@@ -2237,6 +2354,106 @@
         finally
         {
             _loadingExecutions = false;
+        }
+    }
+
+    protected override void OnInitialized() => State.ExecutionLogReceived += OnExecutionLogAsync;
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync()
+    {
+        State.ExecutionLogReceived -= OnExecutionLogAsync;
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// Reads the agent output of the latest run: the whole page when the run changed, only what came after
+    /// the last line the panel already holds when it is the same run.
+    /// </summary>
+    private async Task LoadLogAsync()
+    {
+        var execution = LatestExecution;
+        if (execution is null)
+        {
+            _logLines = [];
+            _logExecutionId = null;
+            _lastLogId = 0;
+            return;
+        }
+
+        if (!StringComparer.Ordinal.Equals(_logExecutionId, execution.Id))
+        {
+            _logExecutionId = execution.Id;
+            _logLines = [];
+            _lastLogId = 0;
+        }
+
+        try
+        {
+            var lines = await Http.GetFromJsonAsync<IReadOnlyList<ExecutionLogLine>>(
+                $"api/v1/projects/{Uri.EscapeDataString(Card.Reference.ProjectId)}/executions/{Uri.EscapeDataString(execution.Id)}/log?after={_lastLogId}&limit=500",
+                PwaJson.Options) ?? [];
+            if (lines.Count > 0)
+            {
+                _logLines = [.. _logLines, .. lines];
+                _lastLogId = lines[^1].Id;
+            }
+
+            _logError = null;
+            await ScrollLogAsync();
+        }
+        catch (Exception exception)
+        {
+            _logError = FailureText.Describe(exception);
+        }
+    }
+
+    /// <summary>Appends a live line when it belongs to the run the panel is showing.</summary>
+    private async Task OnExecutionLogAsync(ExecutionLogLine line)
+    {
+        if (!StringComparer.Ordinal.Equals(line.ExecutionId, _logExecutionId) &&
+            !StringComparer.Ordinal.Equals(line.ExecutionId, LatestExecution?.Id))
+        {
+            return;
+        }
+
+        if (!StringComparer.Ordinal.Equals(_logExecutionId, line.ExecutionId))
+        {
+            _logExecutionId = line.ExecutionId;
+            _logLines = [];
+            _lastLogId = 0;
+        }
+
+        if (line.Id <= _lastLogId)
+        {
+            return;
+        }
+
+        _logLines = [.. _logLines, line];
+        _lastLogId = line.Id;
+        await InvokeAsync(StateHasChanged);
+        await ScrollLogAsync();
+    }
+
+    /// <summary>Keeps the newest line visible while the person is following the log.</summary>
+    private async Task ScrollLogAsync()
+    {
+        if (!_logFollow)
+        {
+            return;
+        }
+
+        try
+        {
+            await Js.InvokeVoidAsync("aikoScrollToBottom", _logElement);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit is gone; there is no panel left to scroll.
+        }
+        catch (InvalidOperationException)
+        {
+            // The panel has not rendered its element yet; the next line tries again.
         }
     }
 
@@ -2493,7 +2710,7 @@
     private Task StartStageAsync() =>
         ActOnExecutionAsync(
             $"api/v1/projects/{Uri.EscapeDataString(Card.Reference.ProjectId)}/cards/{Uri.EscapeDataString(Card.Reference.CardId)}/executions",
-            new StartStageRequest(Card.StageId, _stageAgent ?? string.Empty));
+            new StartStageRequest(Card.StageId, SelectedAdapterId, _stageInstance));
 
     private Task ArchiveCardAsync() => SetArchivedAsync(archived: true);
 
@@ -2568,13 +2785,15 @@
         "pause",
         _ => new PauseExecutionRequest("Paused from the card."));
 
+    private Task LaunchRunAsync() => RunActionAsync("launch", _ => new { });
+
     private Task ResumeRunAsync() => RunActionAsync(
         "resume",
-        _ => new ResumeExecutionRequest(_stageAgent ?? string.Empty));
+        _ => new ResumeExecutionRequest(SelectedAdapterId, _stageInstance));
 
     private Task HandoffRunAsync() => RunActionAsync(
         "handoff",
-        _ => new HandoffExecutionRequest(_stageAgent ?? string.Empty));
+        _ => new HandoffExecutionRequest(SelectedAdapterId));
 
     private Task CompleteRunAsync() => RunActionAsync(
         "complete",
@@ -2589,7 +2808,7 @@
 
     private Task ApproveScopeAsync() => RunActionAsync(
         "scope-response",
-        _ => new ScopeResponseRequest(true, _stageAgent));
+        _ => new ScopeResponseRequest(true, SelectedAdapterId));
 
     private Task RefuseScopeAsync() => RunActionAsync(
         "scope-response",
