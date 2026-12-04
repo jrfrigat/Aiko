@@ -495,12 +495,13 @@
             return;
         }
 
-        // The npx launcher is not a native bridge: switching to Native must not leave it in the path field.
-        if (mode == AgentAcpLaunchMode.Native && AgentAcpLaunch.IsNpxLauncher(editor.Executable))
-        {
-            editor.Executable = string.Empty;
-        }
-
+        var (executable, arguments) = AgentAcpLaunch.SwitchDraft(
+            editor.LaunchMode,
+            mode,
+            editor.Executable,
+            editor.Arguments);
+        editor.Executable = executable;
+        editor.Arguments = arguments;
         editor.LaunchMode = mode;
     }
 

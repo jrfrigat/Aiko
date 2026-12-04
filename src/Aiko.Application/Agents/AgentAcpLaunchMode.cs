@@ -66,6 +66,31 @@ public static class AgentAcpLaunch
             || string.Equals(file, NpxExecutable + ".cmd", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>The executable and arguments an editor keeps when the launch mode changes.</summary>
+    /// <param name="from">The mode the editor is leaving.</param>
+    /// <param name="to">The mode the editor is entering.</param>
+    /// <param name="executable">The executable in the editor.</param>
+    /// <param name="arguments">The arguments in the editor, one per line.</param>
+    /// <returns>
+    /// The executable and arguments to keep. Leaving the npm adapter drops the generated npx launcher and
+    /// its arguments; the other transitions keep the person's own values.
+    /// </returns>
+    public static (string Executable, string Arguments) SwitchDraft(
+        AgentAcpLaunchMode from,
+        AgentAcpLaunchMode to,
+        string? executable,
+        string? arguments)
+    {
+        if (from == AgentAcpLaunchMode.Npx && to != AgentAcpLaunchMode.Npx)
+        {
+            // The npx launcher and its arguments belong to that mode: carrying them into another mode
+            // would send an npm command line to a native bridge or a custom command.
+            return (IsNpxLauncher(executable) ? string.Empty : executable ?? string.Empty, string.Empty);
+        }
+
+        return (executable ?? string.Empty, arguments ?? string.Empty);
+    }
+
     /// <summary>The executable and arguments a mode stores.</summary>
     /// <param name="mode">The chosen launch mode.</param>
     /// <param name="executable">The executable entered for Command or Native.</param>

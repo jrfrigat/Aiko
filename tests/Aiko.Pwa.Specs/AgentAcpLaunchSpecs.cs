@@ -78,6 +78,65 @@ public sealed class AgentAcpLaunchSpecs
     }
 
     [Fact]
+    public void Leaving_npx_drops_the_generated_launcher()
+    {
+        const string npxArguments = "-y\n@zed-industries/claude-code-acp";
+
+        var native = AgentAcpLaunch.SwitchDraft(
+            AgentAcpLaunchMode.Npx,
+            AgentAcpLaunchMode.Native,
+            "npx",
+            npxArguments);
+        Assert.Equal(string.Empty, native.Executable);
+        Assert.Equal(string.Empty, native.Arguments);
+
+        var command = AgentAcpLaunch.SwitchDraft(
+            AgentAcpLaunchMode.Npx,
+            AgentAcpLaunchMode.Command,
+            @"C:\Program Files\nodejs\npx.cmd",
+            npxArguments);
+        Assert.Equal(string.Empty, command.Executable);
+        Assert.Equal(string.Empty, command.Arguments);
+
+        // A path the person already replaced is not the npx launcher, so only the generated arguments go.
+        var custom = AgentAcpLaunch.SwitchDraft(
+            AgentAcpLaunchMode.Npx,
+            AgentAcpLaunchMode.Native,
+            "my-bridge",
+            npxArguments);
+        Assert.Equal("my-bridge", custom.Executable);
+        Assert.Equal(string.Empty, custom.Arguments);
+    }
+
+    [Fact]
+    public void Switching_between_command_and_native_keeps_the_arguments()
+    {
+        var toNative = AgentAcpLaunch.SwitchDraft(
+            AgentAcpLaunchMode.Command,
+            AgentAcpLaunchMode.Native,
+            "bridge",
+            "--model\nfast");
+        Assert.Equal("bridge", toNative.Executable);
+        Assert.Equal("--model\nfast", toNative.Arguments);
+
+        var toCommand = AgentAcpLaunch.SwitchDraft(
+            AgentAcpLaunchMode.Native,
+            AgentAcpLaunchMode.Command,
+            "bridge",
+            "--model");
+        Assert.Equal("bridge", toCommand.Executable);
+        Assert.Equal("--model", toCommand.Arguments);
+
+        var toNpx = AgentAcpLaunch.SwitchDraft(
+            AgentAcpLaunchMode.Native,
+            AgentAcpLaunchMode.Npx,
+            "bridge",
+            "--model");
+        Assert.Equal("bridge", toNpx.Executable);
+        Assert.Equal("--model", toNpx.Arguments);
+    }
+
+    [Fact]
     public void The_editor_offers_all_three_launch_modes()
     {
         var page = Read("src", "Aiko.Pwa", "Pages", "AgentInstances.razor");
