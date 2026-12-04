@@ -107,6 +107,7 @@ namespace Aiko.Pwa.Services;
 [JsonSerializable(typeof(ProjectAnalytics))]
 [JsonSerializable(typeof(CardComment))]
 [JsonSerializable(typeof(IReadOnlyList<CardComment>))]
+[JsonSerializable(typeof(CardDiscussionChanged))]
 [JsonSerializable(typeof(AddCommentRequest))]
 [JsonSerializable(typeof(WorkshopDiagnostics))]
 [JsonSerializable(typeof(DiagnosticFinding))]

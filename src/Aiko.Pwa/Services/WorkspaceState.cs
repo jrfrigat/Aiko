@@ -165,7 +165,7 @@ internal sealed class WorkspaceState : IAsyncDisposable
     /// </summary>
     public string? EventsStatusMessage { get; private set; }
 
-    /// <summary>Bumped on every execution event, so the card drawer re-reads its timeline.</summary>
+    /// <summary>Bumped on every event whose data the card drawer re-reads: an execution change or a new note.</summary>
     public int ExecutionPulse { get; private set; }
 
     /// <summary>Raised for every agent log line received over the project stream.</summary>
@@ -998,6 +998,12 @@ internal sealed class WorkspaceState : IAsyncDisposable
                 ScheduleBoardReload();
                 break;
             case AikoEventTypes.ExecutionUpdated:
+                ExecutionPulse++;
+                await NotifyAsync();
+                break;
+            case AikoEventTypes.DiscussionUpdated:
+                // A note does not change the card's own revision, so only a pulse can tell an open card
+                // that its feed has something new to read.
                 ExecutionPulse++;
                 await NotifyAsync();
                 break;

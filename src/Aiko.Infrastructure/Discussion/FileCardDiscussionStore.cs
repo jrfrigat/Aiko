@@ -15,7 +15,10 @@ namespace Aiko.Infrastructure.Discussion;
 /// so it lives where the card lives and survives anything happening to the database. The daemon is not the
 /// only place it exists, which is the point.
 /// </remarks>
-public sealed class FileCardDiscussionStore(IProjectCatalog projects, ICardStore cards) : ICardDiscussionStore
+public sealed class FileCardDiscussionStore(
+    IProjectCatalog projects,
+    ICardStore cards,
+    IAikoEventPublisher? events = null) : ICardDiscussionStore
 {
     private const string FileName = "discussion.json";
     private const int CurrentSchemaVersion = 1;
@@ -52,12 +55,34 @@ public sealed class FileCardDiscussionStore(IProjectCatalog projects, ICardStore
                 CurrentSchemaVersion,
                 [.. document.Entries, comment]);
             await WriteDocumentAsync(card, updated, cancellationToken);
+            // The note is stored; the event follows without the caller's token, so a request that was
+            // cancelled on its way out cannot leave an open screen with a feed that never heard of it.
+            await PublishUpdatedAsync(card, CancellationToken.None);
             return comment;
         }
         finally
         {
             _writeLock.Release();
         }
+    }
+
+    private async ValueTask PublishUpdatedAsync(
+        CardReference card,
+        CancellationToken cancellationToken)
+    {
+        if (events is null)
+        {
+            return;
+        }
+
+        var project = await FindProjectAsync(card.ProjectId, cancellationToken);
+        await events.PublishAsync(
+            project.Id,
+            AikoEventTypes.DiscussionUpdated,
+            JsonSerializer.Serialize(
+                new CardDiscussionChanged(card.CardId),
+                ProjectJsonContext.Default.CardDiscussionChanged),
+            cancellationToken);
     }
 
     private async ValueTask<DiscussionDocument> ReadDocumentAsync(

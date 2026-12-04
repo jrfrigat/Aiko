@@ -27,6 +27,7 @@ namespace Aiko.Infrastructure.Projects;
 [JsonSerializable(typeof(IntegrityManifestDocument))]
 [JsonSerializable(typeof(IntegrityEntry))]
 [JsonSerializable(typeof(DiscussionDocument))]
+[JsonSerializable(typeof(CardDiscussionChanged))]
 [JsonSerializable(typeof(CommandDocument))]
 [JsonSerializable(typeof(AgentDeliveryDocument))]
 [JsonSerializable(typeof(StageExecution))]

@@ -22,6 +22,12 @@ public static class AikoEventTypes
     /// <summary>The relation set of the project changed; there is no payload.</summary>
     public const string RelationsUpdated = "relations.updated";
 
+    /// <summary>
+    /// A note was appended to a card's discussion. The payload is the
+    /// <see cref="CardDiscussionChanged"/> JSON.
+    /// </summary>
+    public const string DiscussionUpdated = "discussion.updated";
+
     /// <summary>A stage execution changed; the payload is the StageExecution JSON.</summary>
     public const string ExecutionUpdated = "execution.updated";
 
