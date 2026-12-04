@@ -28,6 +28,12 @@ public static class AikoEventTypes
     /// </summary>
     public const string DiscussionUpdated = "discussion.updated";
 
+    /// <summary>
+    /// An artifact of a card was saved or imported. The payload is the
+    /// <see cref="CardArtifactsChanged"/> JSON.
+    /// </summary>
+    public const string ArtifactsUpdated = "artifacts.updated";
+
     /// <summary>A stage execution changed; the payload is the StageExecution JSON.</summary>
     public const string ExecutionUpdated = "execution.updated";
 

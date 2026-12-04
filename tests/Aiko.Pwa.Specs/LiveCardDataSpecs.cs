@@ -30,6 +30,28 @@ public sealed class LiveCardDataSpecs
         Assert.Contains("await LoadDiscussionAsync();", card, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_saved_artifact_is_announced_and_reaches_the_open_editor()
+    {
+        var types = Text("src", "Aiko.Application", "Contracts", "AikoEvent.cs");
+        Assert.Contains("ArtifactsUpdated = \"artifacts.updated\"", types, StringComparison.Ordinal);
+
+        var store = Text("src", "Aiko.Infrastructure", "Cards", "FileCardArtifactStore.cs");
+        Assert.Contains("AikoEventTypes.ArtifactsUpdated", store, StringComparison.Ordinal);
+        Assert.Contains("PublishChangedAsync", store, StringComparison.Ordinal);
+
+        var state = Text("src", "Aiko.Pwa", "Services", "WorkspaceState.cs");
+        Assert.Contains("case AikoEventTypes.ArtifactsUpdated:", state, StringComparison.Ordinal);
+
+        // The editor takes a refresh tick and does not overwrite text the person has not saved.
+        var editor = Text("src", "Aiko.Pwa", "Pages", "ArtifactEditor.razor");
+        Assert.Contains("[Parameter] public int RefreshTick", editor, StringComparison.Ordinal);
+        Assert.Contains("!IsDirty", editor, StringComparison.Ordinal);
+
+        var card = Text("src", "Aiko.Pwa", "Pages", "CardInspector.razor");
+        Assert.Contains("RefreshTick=\"ExecutionRefreshTick\"", card, StringComparison.Ordinal);
+    }
+
     private static string Text(params string[] segments) =>
         File.ReadAllText(Path.Combine([FindRepositoryRoot(), .. segments]));
 

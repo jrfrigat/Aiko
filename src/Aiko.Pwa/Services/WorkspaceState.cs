@@ -165,7 +165,7 @@ internal sealed class WorkspaceState : IAsyncDisposable
     /// </summary>
     public string? EventsStatusMessage { get; private set; }
 
-    /// <summary>Bumped on every event whose data the card drawer re-reads: an execution change or a new note.</summary>
+    /// <summary>Bumped on every event whose data the card drawer re-reads: an execution change, a note or an artifact.</summary>
     public int ExecutionPulse { get; private set; }
 
     /// <summary>Raised for every agent log line received over the project stream.</summary>
@@ -1002,8 +1002,9 @@ internal sealed class WorkspaceState : IAsyncDisposable
                 await NotifyAsync();
                 break;
             case AikoEventTypes.DiscussionUpdated:
-                // A note does not change the card's own revision, so only a pulse can tell an open card
-                // that its feed has something new to read.
+            case AikoEventTypes.ArtifactsUpdated:
+                // A note or an artifact does not change the card's own revision, so only a pulse can tell
+                // an open card that there is something new to read.
                 ExecutionPulse++;
                 await NotifyAsync();
                 break;

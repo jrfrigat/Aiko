@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Aiko.Application.Contracts;
 using Aiko.Domain.Cards;
+using Aiko.Infrastructure.Projects;
 using Aiko.Infrastructure.Threading;
 
 namespace Aiko.Infrastructure.Cards;
@@ -12,7 +14,8 @@ namespace Aiko.Infrastructure.Cards;
 /// </summary>
 public sealed class FileCardArtifactStore(
     IProjectCatalog projects,
-    ICardStore cards) : ICardArtifactStore
+    ICardStore cards,
+    IAikoEventPublisher? events = null) : ICardArtifactStore
 {
     /// <summary>
     /// Maximum artifact content length in characters.
@@ -140,8 +143,12 @@ public sealed class FileCardArtifactStore(
             CardArtifactPaths.EnsureNoReparsePoints(cardDirectory, artifactPath);
             await WriteAtomicallyAsync(artifactPath, content, cancellationToken);
             var info = new FileInfo(artifactPath);
+            var normalized = CardArtifactPaths.NormalizeRelativePath(path);
+            // The file is stored; the event follows without the caller's token, so a cancelled request
+            // cannot leave an open card showing a list the artifact already left.
+            await PublishChangedAsync(card, normalized, CancellationToken.None);
             return new CardArtifactDocument(
-                CardArtifactPaths.NormalizeRelativePath(path),
+                normalized,
                 content,
                 ComputeVersion(content),
                 info.LastWriteTimeUtc);
@@ -183,11 +190,34 @@ public sealed class FileCardArtifactStore(
             CardArtifactPaths.EnsureNoReparsePoints(cardDirectory, artifactPath);
             await WriteBytesAtomicallyAsync(artifactPath, content, cancellationToken);
             var info = new FileInfo(artifactPath);
+            var normalized = CardArtifactPaths.NormalizeRelativePath(path);
+            await PublishChangedAsync(card, normalized, CancellationToken.None);
             return new CardArtifactSummary(
-                CardArtifactPaths.NormalizeRelativePath(path),
+                normalized,
                 info.Length,
                 info.LastWriteTimeUtc);
         }
+    }
+
+    private async ValueTask PublishChangedAsync(
+        CardReference card,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        if (events is null)
+        {
+            return;
+        }
+
+        var project = await projects.FindAsync(card.ProjectId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Unknown Aiko project: {card.ProjectId}");
+        await events.PublishAsync(
+            project.Id,
+            AikoEventTypes.ArtifactsUpdated,
+            JsonSerializer.Serialize(
+                new CardArtifactsChanged(card.CardId, path),
+                ProjectJsonContext.Default.CardArtifactsChanged),
+            cancellationToken);
     }
 
     private static async ValueTask WriteAtomicallyAsync(

@@ -160,6 +160,12 @@
     /// </summary>
     [Parameter] public bool ShowHeading { get; set; } = true;
 
+    /// <summary>
+    /// Bumped by the card page when a live event says an artifact changed. It is part of the load key, so a
+    /// save that leaves the card's own revision alone still reaches an open editor.
+    /// </summary>
+    [Parameter] public int RefreshTick { get; set; }
+
     private string? _loadedCardKey;
     private IReadOnlyList<CardArtifactSummary> _savedArtifacts = [];
     private string? _selectedPath;
@@ -240,7 +246,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        var key = $"{Card.Reference.ProjectId}/{Card.Reference.CardId}/{Card.Revision}";
+        var key = $"{Card.Reference.ProjectId}/{Card.Reference.CardId}/{Card.Revision}/{RefreshTick}";
         if (_loadedCardKey == key)
         {
             return;
