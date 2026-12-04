@@ -16,7 +16,8 @@
     <!-- Hosted WASM does not propagate transitive Razor-class-library assets into the host's
          endpoint manifest. Keep only their build/static assets here; executable references live
          exclusively in Aiko.Pwa. -->
-    <PackageReference Include="Flare.Blazor" Version="0.65.1" ExcludeAssets="compile;runtime" />
+    <PackageReference Include="Flare.Blazor" Version="0.65.1" ExcludeAssets="compile;runtime" Condition="'$(UseLocalFlare)' != 'true'" />
+    <ProjectReference Include="$(FlareRoot)/src/Flare.Components/Flare.Components.csproj" ReferenceOutputAssembly="false" Condition="'$(UseLocalFlare)' == 'true'" />
     <ProjectReference Include="../Aiko.Theme.StitchFlow/Aiko.Theme.StitchFlow.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <!-- The pairing code's window is internal, and the specs are where a rule like that is checked: PairingService

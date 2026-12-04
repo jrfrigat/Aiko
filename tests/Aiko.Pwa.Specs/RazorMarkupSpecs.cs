@@ -3,6 +3,9 @@ using Aiko.Domain.Workflow;
 using Aiko.Pwa.Layout;
 using Aiko.Pwa.Services;
 using Flare.Components;
+#if AIKO_LOCAL_FLARE
+using System.Reflection;
+#endif
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -1087,8 +1090,16 @@ public sealed class RazorMarkupSpecs
         Assert.True(package.Success, "Aiko.Pwa.csproj should reference the Flare.Blazor package.");
         var referenced = Regex.Match(package.Value, @"Version=""(?<version>[^""]+)""");
         Assert.True(referenced.Success, "The Flare.Blazor reference should state the version it pins.");
-        Assert.Equal("v" + referenced.Groups["version"].Value, MainLayout.FlareVersionCaption);
-        Assert.Equal(referenced.Groups["version"].Value, MainLayout.VersionOf(typeof(FlareText).Assembly));
+        var assembly = typeof(FlareText).Assembly;
+#if AIKO_LOCAL_FLARE
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+        Assert.NotNull(informational);
+        var expectedVersion = informational.InformationalVersion.Split('+')[0];
+#else
+        var expectedVersion = referenced.Groups["version"].Value;
+#endif
+        Assert.Equal("v" + expectedVersion, MainLayout.FlareVersionCaption);
+        Assert.Equal(expectedVersion, MainLayout.VersionOf(assembly));
 
         // A version of nothing but zeros counts as unstated, so the caption's old text is gone from the
         // client for good rather than merely overwritten in the one place that printed it.

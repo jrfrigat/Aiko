@@ -11,6 +11,7 @@ artifacts/
 .idea/
 *.user
 *.suo
+/Aiko.Local.slnx
 
 # Local AI assistant and internal planning files (not part of the product).
 .claude/

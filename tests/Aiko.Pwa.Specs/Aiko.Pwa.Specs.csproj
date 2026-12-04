@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup Condition="'$(UseLocalFlare)' == 'true'">
+    <DefineConstants>$(DefineConstants);AIKO_LOCAL_FLARE</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <!-- The specs exercise the client's JSON contract (PwaJsonContext) and the theme package, so both
          are referenced normally; the Blazor static web assets are irrelevant to a plain SDK project. -->
