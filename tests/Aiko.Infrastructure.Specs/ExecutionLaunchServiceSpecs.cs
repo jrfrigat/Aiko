@@ -145,6 +145,97 @@ public sealed class ExecutionLaunchServiceSpecs
         });
     }
 
+    [Fact]
+    public async Task Rate_limit_hands_off_to_the_next_allowed_instance()
+    {
+        await InfrastructureSpecs.WithInitializedProjectAsync(async context =>
+        {
+            var settings = await SaveModeAsync(context, AgentLaunchMode.Automatic);
+            var first = Agent();
+            var second = Agent() with
+            {
+                Id = "claude-sub",
+                DisplayName = "Claude subscription",
+                Priority = 5
+            };
+            var runner = new FakeRunner { RateLimitFirst = true };
+            var service = CreateService(
+                context,
+                settings,
+                new FakeAgentConfigs(first, second),
+                runner);
+            var card = await SaveCardAsync(context);
+
+            var execution = await service.StartAsync(
+                card.Reference,
+                "implementation",
+                "claude-code",
+                "claude-ds",
+                CancellationToken.None);
+            await WaitUntilAsync(() => runner.Started.Count == 2);
+
+            Assert.Equal("claude-ds", runner.Started[0].Agent.Id);
+            Assert.Equal("claude-sub", runner.Started[1].Agent.Id);
+            var updated = await context.Executions.FindAsync(execution.Id, CancellationToken.None);
+            Assert.Contains(
+                updated!.Attempts,
+                attempt => StringComparer.Ordinal.Equals(attempt.AgentInstanceId, "claude-sub"));
+        });
+    }
+
+    [Fact]
+    public async Task A_rate_limit_with_no_next_agent_leaves_the_run_needing_attention()
+    {
+        await InfrastructureSpecs.WithInitializedProjectAsync(async context =>
+        {
+            var settings = await SaveModeAsync(context, AgentLaunchMode.Automatic);
+            var runner = new FakeRunner { RateLimitFirst = true };
+            var service = CreateService(
+                context,
+                settings,
+                new FakeAgentConfigs(Agent()),
+                runner);
+            var card = await SaveCardAsync(context);
+
+            var execution = await service.StartAsync(
+                card.Reference,
+                "implementation",
+                "claude-code",
+                "claude-ds",
+                CancellationToken.None);
+
+            StageExecutionState? state = null;
+            for (var attempt = 0; attempt < 100; attempt++)
+            {
+                state = (await context.Executions.FindAsync(execution.Id, CancellationToken.None))?.State;
+                if (state is StageExecutionState.NeedsAttention)
+                {
+                    break;
+                }
+
+                await Task.Delay(20);
+            }
+
+            Assert.Equal(StageExecutionState.NeedsAttention, state);
+            Assert.Single(runner.Started);
+        });
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        throw new TimeoutException("The condition did not become true in time.");
+    }
+
     private static ExecutionLaunchService CreateService(
         TestContext context,
         IAppSettingsService settings,
@@ -209,18 +300,25 @@ public sealed class ExecutionLaunchServiceSpecs
             AdapterId: "claude-code",
             DisplayName: "Claude DS");
 
-    private sealed class FakeAgentConfigs(EffectiveAgentConfig agent) : IAgentConfigService
+    private sealed class FakeAgentConfigs : IAgentConfigService
     {
+        private readonly IReadOnlyList<EffectiveAgentConfig> agents;
+
+        public FakeAgentConfigs(params EffectiveAgentConfig[] agents) => this.agents = agents;
+
         public ValueTask<EffectiveAgentConfig> GetEffectiveAsync(
             string? projectId,
             string instanceId,
             CancellationToken cancellationToken) =>
-            ValueTask.FromResult(agent);
+            ValueTask.FromResult(
+                agents.FirstOrDefault(agent =>
+                    StringComparer.OrdinalIgnoreCase.Equals(agent.Id, instanceId))
+                ?? throw new KeyNotFoundException($"Unknown agent instance: {instanceId}"));
 
         public ValueTask<IReadOnlyList<EffectiveAgentConfig>> ListEffectiveAsync(
             string? projectId,
             CancellationToken cancellationToken) =>
-            ValueTask.FromResult<IReadOnlyList<EffectiveAgentConfig>>([agent]);
+            ValueTask.FromResult(agents);
 
         public ValueTask SaveUserAsync(AgentConfig config, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
@@ -244,17 +342,25 @@ public sealed class ExecutionLaunchServiceSpecs
 
         public TaskCompletionSource<AgentRunResult>? Pending { get; init; }
 
+        public bool RateLimitFirst { get; init; }
+
         public ValueTask<AgentRunHandle> StartAsync(
             AgentRunRequest request,
             CancellationToken cancellationToken)
         {
             Started.Add(request);
             var completion = Pending?.Task
-                ?? Task.FromResult(new AgentRunResult(
-                    AgentAttemptState.Completed,
-                    0,
-                    "done",
-                    "session"));
+                ?? (RateLimitFirst && Started.Count == 1
+                    ? Task.FromResult(new AgentRunResult(
+                        AgentAttemptState.RateLimited,
+                        1,
+                        "rate limit",
+                        "session"))
+                    : Task.FromResult(new AgentRunResult(
+                        AgentAttemptState.Completed,
+                        0,
+                        "done",
+                        "session")));
             return ValueTask.FromResult(new AgentRunHandle(request.ExecutionId, completion));
         }
 

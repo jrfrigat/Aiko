@@ -60,9 +60,11 @@ public sealed class WorkspaceStartSpecs
             var handedOff = await coordinator.HandoffAsync(
                 execution.Id,
                 "codex",
+                "codex-local",
                 CancellationToken.None);
             Assert.Equal(execution.WorkspacePath, handedOff.WorkspacePath);
             Assert.Equal(WorkspaceMode.Worktree, handedOff.WorkspaceMode);
+            Assert.Equal("codex-local", handedOff.CurrentAttempt?.AgentInstanceId);
         });
     }
 

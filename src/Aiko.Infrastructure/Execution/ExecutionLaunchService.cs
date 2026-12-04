@@ -193,7 +193,8 @@ public sealed class ExecutionLaunchService(
     private async ValueTask<StageExecution> StartRunnerAsync(
         StageExecution execution,
         EffectiveAgentConfig agent,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool continuation = false)
     {
         halted.TryRemove(execution.Id, out _);
         var request = new AgentRunRequest(
@@ -203,7 +204,7 @@ public sealed class ExecutionLaunchService(
             execution.Id,
             agent,
             execution.WorkspacePath,
-            BuildPrompt(execution));
+            BuildPrompt(execution, continuation));
         try
         {
             var handle = await runner.StartAsync(request, cancellationToken);
@@ -247,6 +248,12 @@ public sealed class ExecutionLaunchService(
                 return;
             }
 
+            if (result.State is AgentAttemptState.RateLimited)
+            {
+                await HandoffOnRateLimitAsync(execution, result, CancellationToken.None);
+                return;
+            }
+
             await executions.ReportAgentStateAsync(
                 executionId,
                 result.State,
@@ -257,6 +264,90 @@ public sealed class ExecutionLaunchService(
         {
             // The result is already in the log; a monitor that cannot write it must not take the daemon down.
         }
+    }
+
+    /// <summary>
+    /// A rate-limited attempt is handed to the next allowed instance instead of parking the whole run:
+    /// the card, its artifacts and its feed are the context the next agent continues from.
+    /// </summary>
+    private async Task HandoffOnRateLimitAsync(
+        StageExecution execution,
+        AgentRunResult result,
+        CancellationToken cancellationToken)
+    {
+        var next = await ResolveNextAgentAsync(execution, cancellationToken);
+        if (next is null)
+        {
+            await executions.ReportAgentStateAsync(
+                execution.Id,
+                AgentAttemptState.RateLimited,
+                result.Message,
+                cancellationToken);
+            return;
+        }
+
+        try
+        {
+            var handedOff = await executions.HandoffAsync(
+                execution.Id,
+                next.AdapterId ?? next.Id,
+                next.Id,
+                cancellationToken);
+            await StartRunnerAsync(handedOff, next, cancellationToken, continuation: true);
+        }
+        catch (Exception exception)
+        {
+            await executions.ReportAgentStateAsync(
+                execution.Id,
+                AgentAttemptState.Failed,
+                exception.Message,
+                cancellationToken);
+        }
+    }
+
+    private async ValueTask<EffectiveAgentConfig?> ResolveNextAgentAsync(
+        StageExecution execution,
+        CancellationToken cancellationToken)
+    {
+        var sourceCard = await cards.FindAsync(execution.Card, cancellationToken);
+        var stage = sourceCard is null
+            ? null
+            : await FindStageAsync(
+                execution.Card.ProjectId,
+                sourceCard.WorkflowId,
+                execution.StageId,
+                cancellationToken);
+        // Instances of one adapter are different agents (different models or endpoints), so the chain is
+        // judged by instance id; an old attempt that recorded only an adapter id still blocks that id.
+        var attempted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var attempt in execution.Attempts)
+        {
+            attempted.Add(attempt.AgentInstanceId is { Length: > 0 } instance
+                ? instance
+                : attempt.AgentAdapterId);
+        }
+
+        var candidates = await agents.ListEffectiveAsync(execution.Card.ProjectId, cancellationToken);
+        return candidates
+            .Where(candidate => candidate.Enabled && IsLaunchable(candidate))
+            .Where(candidate => stage?.Allows(candidate.AdapterId ?? candidate.Id) ?? true)
+            .Where(candidate => !attempted.Contains(candidate.Id))
+            .OrderByDescending(candidate => candidate.Priority)
+            .ThenBy(candidate => candidate.Id, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+    }
+
+    private async ValueTask<Aiko.Domain.Workflow.StageDefinition?> FindStageAsync(
+        string projectId,
+        string workflowId,
+        string stageId,
+        CancellationToken cancellationToken)
+    {
+        var definition = await definitions.ReadAsync(projectId, cancellationToken);
+        var workflow = definition.Workflows.FirstOrDefault(candidate =>
+            StringComparer.Ordinal.Equals(candidate.Id, workflowId));
+        return workflow?.Stages.FirstOrDefault(candidate =>
+            StringComparer.Ordinal.Equals(candidate.Id, stageId));
     }
 
     private async ValueTask<AgentLaunchMode> ResolveModeAsync(
@@ -308,11 +399,18 @@ public sealed class ExecutionLaunchService(
     private static string Display(EffectiveAgentConfig? agent) =>
         agent?.DisplayName is { Length: > 0 } name ? name : agent?.Id ?? "agent";
 
-    private static string BuildPrompt(StageExecution execution) =>
-        $"Aiko started execution {execution.Id} for card {execution.Card.CardId}, stage {execution.StageId}. " +
-        "Do not call aiko_start_stage: this run is already open. Read the card and the project's stage " +
-        "instruction (aiko_get_card, aiko_get_project_context), its artifacts and feed, do the stage's work, " +
-        "report with aiko_report_progress, aiko_save_card_artifact, aiko_estimate_card and aiko_add_comment, " +
-        $"and complete the stage with aiko_complete_stage executionId {execution.Id}. If Aiko says the run " +
-        "waits for the user, stop and wait.";
+    private static string BuildPrompt(StageExecution execution, bool continuation = false)
+    {
+        var prompt =
+            $"Aiko started execution {execution.Id} for card {execution.Card.CardId}, stage {execution.StageId}. " +
+            "Do not call aiko_start_stage: this run is already open. Read the card and the project's stage " +
+            "instruction (aiko_get_card, aiko_get_project_context), its artifacts and feed, do the stage's work, " +
+            "report with aiko_report_progress, aiko_save_card_artifact, aiko_estimate_card and aiko_add_comment, " +
+            $"and complete the stage with aiko_complete_stage executionId {execution.Id}. If Aiko says the run " +
+            "waits for the user, stop and wait.";
+        return continuation
+            ? prompt + " The previous agent stopped at its rate limit; continue from the card's artifacts and " +
+                "feed rather than starting the stage over."
+            : prompt;
+    }
 }

@@ -81,6 +81,24 @@ public interface IExecutionCoordinator
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Hands the execution to a configured instance of another agent, so the next attempt keeps the
+    /// environment that instance carries.
+    /// </summary>
+    ValueTask<StageExecution> HandoffAsync(
+        string executionId,
+        string targetAgentAdapterId,
+        string? targetAgentInstanceId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Every execution currently in the running state, across all projects or one of them. Used after a
+    /// daemon restart, when no process survives but the journal still says the run is going.
+    /// </summary>
+    ValueTask<IReadOnlyList<StageExecution>> ListRunningAsync(
+        string? projectId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Records progress: summary, completed and remaining steps,
     /// and the full list of changed files.
     /// </summary>

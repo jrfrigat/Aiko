@@ -73,6 +73,44 @@ public sealed class SqliteExecutionCoordinator(
     }
 
     /// <inheritdoc />
+    public async ValueTask<IReadOnlyList<StageExecution>> ListRunningAsync(
+        string? projectId,
+        CancellationToken cancellationToken)
+    {
+        string? resolved = null;
+        if (!string.IsNullOrWhiteSpace(projectId))
+        {
+            resolved = (await FindProjectAsync(projectId, cancellationToken)).Id;
+        }
+
+        await using var connection = database.CreateConnection();
+        await connection.OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = resolved is null
+            ? "SELECT document_json FROM executions WHERE state = $state ORDER BY created_utc;"
+            : """
+              SELECT document_json
+              FROM executions
+              WHERE state = $state AND project_id = $projectId
+              ORDER BY created_utc;
+              """;
+        command.Parameters.AddWithValue("$state", RunningState);
+        if (resolved is not null)
+        {
+            command.Parameters.AddWithValue("$projectId", resolved);
+        }
+
+        var executions = new List<StageExecution>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            executions.Add(Deserialize(reader.GetString(0)));
+        }
+
+        return executions;
+    }
+
+    /// <inheritdoc />
     public async ValueTask<StageExecution?> FindAsync(
         string executionId,
         CancellationToken cancellationToken)
@@ -460,6 +498,14 @@ public sealed class SqliteExecutionCoordinator(
     public ValueTask<StageExecution> HandoffAsync(
         string executionId,
         string targetAgentAdapterId,
+        CancellationToken cancellationToken) =>
+        HandoffAsync(executionId, targetAgentAdapterId, null, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<StageExecution> HandoffAsync(
+        string executionId,
+        string targetAgentAdapterId,
+        string? targetAgentInstanceId,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(targetAgentAdapterId);
@@ -490,7 +536,8 @@ public sealed class SqliteExecutionCoordinator(
                     AgentAttemptState.Running,
                     now,
                     null,
-                    null));
+                    null,
+                    targetAgentInstanceId));
                 return execution with
                 {
                     Attempts = attempts,
