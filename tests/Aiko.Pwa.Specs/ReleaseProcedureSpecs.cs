@@ -26,9 +26,10 @@ public sealed class ReleaseProcedureSpecs
         var page = Read("src", "Aiko.Pwa", "Pages", "ProjectSettingsPage.razor");
         var content = Between(page, "<ExtraNarrowContent>", "</ExtraNarrowContent>");
 
-        // The panels of the narrow column: the agents this project is connected to, where the links registry
-        // moved to, and how a release is conducted.
-        Assert.Contains("Loc.Get(\"Agents\")", content, StringComparison.Ordinal);
+        // The panels of the narrow column: where the links registry moved to and how a release is
+        // conducted. The agents panel lives on its own screen and rail item now, so settings does not
+        // carry a second copy or a second link.
+        Assert.DoesNotContain("Loc.Get(\"Agents\")", content, StringComparison.Ordinal);
         Assert.Contains("Loc.Get(\"LinkedProjects\")", content, StringComparison.Ordinal);
         Assert.Contains("Loc.Get(\"ReleaseProcedureTitle\")", content, StringComparison.Ordinal);
     }

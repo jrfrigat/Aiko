@@ -1155,6 +1155,24 @@
   <data name="AgentInstancesTitle" xml:space="preserve">
     <value>Экземпляры</value>
   </data>
+  <data name="AgentInstancesChoose" xml:space="preserve">
+    <value>Выберите экземпляр, чтобы изменить его настройки.</value>
+  </data>
+  <data name="AgentInstancesAddTitle" xml:space="preserve">
+    <value>Новый экземпляр</value>
+  </data>
+  <data name="AgentInstanceEditTitle" xml:space="preserve">
+    <value>Редактирование экземпляра</value>
+  </data>
+  <data name="AgentDisabled" xml:space="preserve">
+    <value>выключен</value>
+  </data>
+  <data name="AgentPriorityValue" xml:space="preserve">
+    <value>приоритет {0}</value>
+  </data>
+  <data name="ProjectAgentsConnections" xml:space="preserve">
+    <value>Подключение к проекту</value>
+  </data>
   <data name="AgentsInstallationTitle" xml:space="preserve">
     <value>Агенты установки</value>
   </data>

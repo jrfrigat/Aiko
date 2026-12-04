@@ -896,6 +896,66 @@ html.flare-mode-dark .splash-mark i {
     }
 }
 
+/* The agents screen repeats the workflow's master-detail shape: a compact list of instances and the
+   editor of the one that is open, side by side until the page is too narrow for both. */
+.aiko-agents {
+    display: grid;
+    grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+}
+
+.aiko-agents__list,
+.aiko-agents__editor {
+    min-width: 0;
+}
+
+@media (max-width: 59.9375rem) {
+    .aiko-agents {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.aiko-agent {
+    display: flex;
+    align-items: stretch;
+    gap: 0.25rem;
+    border: var(--flare-border-width, 1px) solid transparent;
+    border-radius: var(--flare-shape-large);
+    background: var(--flare-color-background);
+}
+
+.aiko-agent:hover {
+    background: var(--flare-color-surface-container);
+}
+
+.aiko-agent--on {
+    border-color: var(--flare-color-primary);
+}
+
+.aiko-agent__open {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem;
+    border: none;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+}
+
+.aiko-agent__head,
+.aiko-agent__facts {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+}
+
 .aiko-stage {
     display: flex;
     align-items: stretch;
@@ -1178,6 +1238,11 @@ html.flare-mode-dark .splash-mark i {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem;
     align-items: start;
+}
+
+/* A row whose second field is optional: one field takes the whole row, two share it. */
+.aiko-form-row--auto {
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 }
 
 @media (max-width: 47.9375rem) {

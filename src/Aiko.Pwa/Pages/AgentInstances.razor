@@ -1,18 +1,24 @@
 @inject WorkspaceState State
 @inject IJSRuntime JS
 
-@* One editor for the two agent screens: the installation's global instances and a project's effective
-   instances. The page owns the addresses and the scope; this component owns the form. It never talks to
-   the API itself, so the same markup cannot save a project layer from the installation screen. *@
+@* The instances as the rest of the cockpit lists things: a compact list on the left, the editor of the
+   chosen one beside it. Six defaults no longer mean six full forms on the page. The page owns the scope
+   and the addresses; this component owns the form and never talks to the API itself. *@
 <FlarePaper Elevation="0" Padding="FlareSpacing.Large" Square="true" Class="aiko-panel">
-    <FlareStack Gap="FlareSpacing.Small">
-        <FlareText Element="h3" Typo="TypographyScale.TitleSmall">@Title</FlareText>
-        @if (Hint is { Length: > 0 })
-        {
-            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                @Hint
-            </FlareText>
-        }
+    <FlareStack Gap="FlareSpacing.Medium">
+        <FlareStack Gap="FlareSpacing.XXSmall">
+            <FlareText Element="h3" Typo="TypographyScale.TitleSmall">@Title</FlareText>
+            @if (Hint is { Length: > 0 })
+            {
+                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                    @Hint
+                </FlareText>
+            }
+            @if (HeaderContent is not null)
+            {
+                @HeaderContent
+            }
+        </FlareStack>
 
         @if (_message is { Length: > 0 } message)
         {
@@ -20,134 +26,192 @@
                         Variant="AlertVariant.Outlined">@message</FlareAlert>
         }
 
-        @foreach (var agentConfig in Configs)
-        {
-            var item = agentConfig;
-            var editor = Editor(item);
-            var source = SourceOf(item);
-            <FlareStack Gap="FlareSpacing.XSmall" Class="aiko-tile" @key="item.Id">
-                <FlareStack Row="true" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween"
-                            Gap="FlareSpacing.Small" Wrap="true">
-                    <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Wrap="true">
-                        <FlareText Element="span" Typo="TypographyScale.LabelMedium" Weight="FontWeight.SemiBold">
-                            @InstanceTitle(item, editor)
-                        </FlareText>
-                        <span class="aiko-tag aiko-tag--quiet">@SourceLabel(source)</span>
-                    </FlareStack>
-                    <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                        @(item.AdapterId ?? item.Id)
-                    </FlareText>
-                </FlareStack>
+        <div class="aiko-agents">
+            <FlareStack Class="aiko-agents__list" Gap="FlareSpacing.XSmall">
+                @foreach (var agentConfig in Configs)
+                {
+                    var item = agentConfig;
+                    var source = SourceOf(item);
+                    <div class="aiko-agent @(IsSelected(item) ? "aiko-agent--on" : null)">
+                        <button type="button"
+                                class="aiko-agent__open"
+                                aria-current="@(IsSelected(item) ? "true" : null)"
+                                @onclick="() => Select(item.Id)">
+                            <span class="aiko-agent__head">
+                                <FlareIconView Value="@MaterialDesign3Icons.Regular.SmartToy"
+                                               Color="@(item.Enabled ? FlareColor.Primary : FlareColor.OnSurfaceVariant2)" />
+                                <FlareText Element="span" Typo="TypographyScale.BodySmall" Weight="FontWeight.SemiBold">
+                                    @InstanceTitle(item, Editor(item))
+                                </FlareText>
+                                <span class="aiko-tag">@SourceLabel(source)</span>
+                            </span>
+                            <span class="aiko-agent__facts">
+                                <span class="aiko-tag aiko-tag--quiet">@(item.AdapterId ?? item.Id)</span>
+                                <span class="aiko-tag aiko-tag--quiet">@item.Transport</span>
+                                @if (!item.Enabled)
+                                {
+                                    <span class="aiko-tag aiko-tag--quiet">@Loc.Get("AgentDisabled")</span>
+                                }
+                                <span class="aiko-tag aiko-tag--quiet">
+                                    @Loc.Format("AgentPriorityValue", item.Priority)
+                                </span>
+                            </span>
+                        </button>
+                    </div>
+                }
 
-                <AikoField Label="@Loc.Get("AgentDisplayName")"
-                           Value="@editor.DisplayName"
-                           ValueChanged="value => editor.DisplayName = value ?? string.Empty" />
-                <FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.Small" Wrap="true">
-                    <label class="aiko-check-chip">
-                        <input type="checkbox"
-                               checked="@editor.Enabled"
-                               @onchange="e => editor.Enabled = (bool)(e.Value ?? false)" />
-                        @Loc.Get("AgentEnabled")
-                    </label>
-                    <AikoNumberField Label="@Loc.Get("AgentPriority")"
-                                     Value="@editor.Priority"
-                                     ValueChanged="value => editor.Priority = (int)(value ?? 0)" />
-                </FlareStack>
-                <AikoSelectField Label="@Loc.Get("AgentTransport")"
-                                 Value="@editor.Transport.ToString()"
-                                 ValueChanged="value => SelectTransport(editor, value)">
-                    @foreach (var transport in item.SupportedTransports)
-                    {
-                        <option value="@transport.ToString()">@transport.ToString()</option>
-                    }
-                </AikoSelectField>
-                @if (editor.Transport == AgentTransport.Acp)
-                {
-                    <AikoField Label="@Loc.Get("AgentAcpExecutable")"
-                               Value="@editor.Executable"
-                               ValueChanged="value => editor.Executable = value ?? string.Empty" />
-                }
-                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Class="aiko-eyebrow">
-                    @Loc.Get("AgentEnvironment")
-                </FlareText>
-                @foreach (var variable in editor.Environment.Entries)
-                {
-                    var entry = variable;
-                    <FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.XSmall">
-                        <AikoField Label="@Loc.Get("AgentEnvironmentKey")"
-                                   Value="@entry.Key"
-                                   ValueChanged="value => entry.Key = value ?? string.Empty" />
-                        <AikoField Label="@Loc.Get("AgentEnvironmentValue")"
-                                   Value="@entry.Value"
-                                   ValueChanged="value => entry.Value = value ?? string.Empty" />
-                        <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
-                                     OnClick="() => RemoveVariable(editor, entry)">
-                            @Loc.Get("Remove")
-                        </FlareButton>
-                    </FlareStack>
-                }
-                <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
-                             OnClick="() => AddVariable(editor)">
-                    @Loc.Get("AgentEnvironmentAdd")
+                <FlareButton Variant="ButtonVariant.Outlined" Size="ButtonSize.Sm"
+                             Disabled="@(Adapters.Count == 0)"
+                             OnClick="BeginAdd">
+                    @Loc.Get("AgentInstanceAdd")
                 </FlareButton>
-                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                    @Loc.Get("AgentEnvironmentHint")
-                </FlareText>
-                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                    @Capabilities(item)
-                </FlareText>
-                <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Wrap="true">
-                    <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
-                                 OnClick="() => SaveAgentAsync(item)">
-                        @Loc.Get("SaveAgent")
-                    </FlareButton>
-                    @if (CanReset(item))
-                    {
-                        <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
-                                     OnClick="() => ResetAgentAsync(item)">
-                            @ResetLabel(item)
-                        </FlareButton>
-                    }
-                </FlareStack>
             </FlareStack>
-        }
 
-        @* One adapter can run as several configured instances - the same executable with another
-           endpoint, model or token. A new one starts from the default instance's transport and launcher;
-           its environment is filled here, because the API never sends secrets back. *@
-        <FlareStack Gap="FlareSpacing.XSmall">
-            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Class="aiko-eyebrow">
-                @Loc.Get("AgentInstanceAdd")
-            </FlareText>
-            <AikoSelectField Label="@Loc.Get("AgentInstanceAdapter")"
-                             Value="@_newInstanceAdapter"
-                             ValueChanged="value => _newInstanceAdapter = value">
-                @foreach (var adapter in Adapters)
+            <div class="aiko-agents__editor">
+                @if (_adding)
                 {
-                    <option value="@adapter.Id">@adapter.DisplayName</option>
+                    <FlareStack Class="aiko-tile" Gap="FlareSpacing.Small">
+                        <FlareText Element="h4" Typo="TypographyScale.TitleSmall">@Loc.Get("AgentInstancesAddTitle")</FlareText>
+                        <AikoSelectField Label="@Loc.Get("AgentInstanceAdapter")"
+                                         Value="@_newInstanceAdapter"
+                                         ValueChanged="value => _newInstanceAdapter = value">
+                            @foreach (var adapter in Adapters)
+                            {
+                                <option value="@adapter.Id">@adapter.DisplayName</option>
+                            }
+                        </AikoSelectField>
+                        <AikoField Label="@Loc.Get("AgentInstanceId")"
+                                   Value="@_newInstanceId"
+                                   ValueChanged="value => _newInstanceId = value" />
+                        <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Wrap="true">
+                            <FlareButton Variant="ButtonVariant.Filled" Size="ButtonSize.Sm"
+                                         OnClick="AddInstanceAsync">
+                                @Loc.Get("AgentInstanceAdd")
+                            </FlareButton>
+                            <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                                         OnClick="CancelAdd">
+                                @Loc.Get("Cancel")
+                            </FlareButton>
+                        </FlareStack>
+                        @if (_instanceMessage is { Length: > 0 } instanceMessage)
+                        {
+                            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.Error">
+                                @instanceMessage
+                            </FlareText>
+                        }
+                    </FlareStack>
                 }
-            </AikoSelectField>
-            <AikoField Label="@Loc.Get("AgentInstanceId")"
-                       Value="@_newInstanceId"
-                       ValueChanged="value => _newInstanceId = value" />
-            <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
-                         Disabled="@(Adapters.Count == 0)"
-                         OnClick="AddInstanceAsync">
-                @Loc.Get("AgentInstanceAdd")
-            </FlareButton>
-            @if (_instanceMessage is { Length: > 0 } instanceMessage)
-            {
-                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.Error">
-                    @instanceMessage
-                </FlareText>
-            }
-        </FlareStack>
+                else if (SelectedConfig is { } selected)
+                {
+                    var editor = Editor(selected);
+                    <FlareStack Class="aiko-tile" Gap="FlareSpacing.Small">
+                        <FlareStack Row="true" Align="FlareAlignItems.Center"
+                                    Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.Small" Wrap="true">
+                            <FlareStack Gap="FlareSpacing.None">
+                                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Class="aiko-eyebrow">
+                                    @Loc.Get("AgentInstanceEditTitle")
+                                </FlareText>
+                                <FlareText Element="h4" Typo="TypographyScale.TitleSmall">
+                                    @InstanceTitle(selected, editor)
+                                </FlareText>
+                            </FlareStack>
+                            <span class="aiko-tag">@SourceLabel(SourceOf(selected))</span>
+                        </FlareStack>
+
+                        <AikoField Label="@Loc.Get("AgentDisplayName")"
+                                   Value="@editor.DisplayName"
+                                   ValueChanged="value => editor.DisplayName = value ?? string.Empty" />
+                        <div class="aiko-form-row">
+                            <FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.Small" Wrap="true">
+                                <label class="aiko-check-chip">
+                                    <input type="checkbox"
+                                           checked="@editor.Enabled"
+                                           @onchange="e => editor.Enabled = (bool)(e.Value ?? false)" />
+                                    @Loc.Get("AgentEnabled")
+                                </label>
+                            </FlareStack>
+                            <AikoNumberField Label="@Loc.Get("AgentPriority")"
+                                             Value="@editor.Priority"
+                                             ValueChanged="value => editor.Priority = (int)(value ?? 0)" />
+                        </div>
+                        <div class="aiko-form-row aiko-form-row--auto">
+                            <AikoSelectField Label="@Loc.Get("AgentTransport")"
+                                             Value="@editor.Transport.ToString()"
+                                             ValueChanged="value => SelectTransport(editor, value)">
+                                @foreach (var transport in selected.SupportedTransports)
+                                {
+                                    <option value="@transport.ToString()">@transport.ToString()</option>
+                                }
+                            </AikoSelectField>
+                            @if (editor.Transport == AgentTransport.Acp)
+                            {
+                                <AikoField Label="@Loc.Get("AgentAcpExecutable")"
+                                           Value="@editor.Executable"
+                                           ValueChanged="value => editor.Executable = value ?? string.Empty" />
+                            }
+                        </div>
+
+                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Class="aiko-eyebrow">
+                            @Loc.Get("AgentEnvironment")
+                        </FlareText>
+                        @foreach (var variable in editor.Environment.Entries)
+                        {
+                            var entry = variable;
+                            <FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.XSmall">
+                                <AikoField Label="@Loc.Get("AgentEnvironmentKey")"
+                                           Value="@entry.Key"
+                                           ValueChanged="value => entry.Key = value ?? string.Empty" />
+                                <AikoField Label="@Loc.Get("AgentEnvironmentValue")"
+                                           Value="@entry.Value"
+                                           ValueChanged="value => entry.Value = value ?? string.Empty" />
+                                <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                                             OnClick="() => RemoveVariable(editor, entry)">
+                                    @Loc.Get("Remove")
+                                </FlareButton>
+                            </FlareStack>
+                        }
+                        <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                                     OnClick="() => AddVariable(editor)">
+                            @Loc.Get("AgentEnvironmentAdd")
+                        </FlareButton>
+                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                            @Loc.Get("AgentEnvironmentHint")
+                        </FlareText>
+                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                            @Capabilities(selected)
+                        </FlareText>
+
+                        <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Wrap="true">
+                            <FlareButton Variant="ButtonVariant.Filled" Size="ButtonSize.Sm"
+                                         OnClick="() => SaveAgentAsync(selected)">
+                                @Loc.Get("SaveAgent")
+                            </FlareButton>
+                            @if (CanReset(selected))
+                            {
+                                <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
+                                             OnClick="() => ResetAgentAsync(selected)">
+                                    @ResetLabel(selected)
+                                </FlareButton>
+                            }
+                        </FlareStack>
+                    </FlareStack>
+                }
+                else
+                {
+                    <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                        @Loc.Get("AgentInstancesChoose")
+                    </FlareText>
+                }
+            </div>
+        </div>
     </FlareStack>
 </FlarePaper>
 
 @code {
     private readonly Dictionary<string, InstanceEditor> instanceEditors =
         new(StringComparer.OrdinalIgnoreCase);
+    private string? _selectedId;
+    private bool _adding;
     private string? _newInstanceAdapter;
     private string? _newInstanceId;
     private string? _instanceMessage;
@@ -175,11 +239,21 @@
     [Parameter] public string Title { get; set; } = string.Empty;
     [Parameter] public string Hint { get; set; } = string.Empty;
 
+    /// <summary>Screen-specific facts shown in the panel's head, such as a project's connections.</summary>
+    [Parameter] public RenderFragment? HeaderContent { get; set; }
+
+    private EffectiveAgentConfig? SelectedConfig =>
+        _selectedId is { Length: > 0 } id
+            ? Configs.FirstOrDefault(config => StringComparer.Ordinal.Equals(config.Id, id))
+            : null;
+
     protected override void OnParametersSet()
     {
-        if (string.IsNullOrWhiteSpace(_newInstanceAdapter))
+        _newInstanceAdapter ??= Adapters.FirstOrDefault()?.Id;
+
+        if (_adding && Adapters.Count == 0)
         {
-            _newInstanceAdapter = Adapters.FirstOrDefault()?.Id;
+            _adding = false;
         }
 
         var missing = instanceEditors.Keys
@@ -188,6 +262,17 @@
         foreach (var id in missing)
         {
             instanceEditors.Remove(id);
+        }
+
+        if (_selectedId is not null && SelectedConfig is null)
+        {
+            _selectedId = null;
+        }
+
+        // The first instance opens by itself, so the screen never shows an empty editor beside a list.
+        if (_selectedId is null && !_adding && Configs.Count > 0)
+        {
+            _selectedId = Configs[0].Id;
         }
     }
 
@@ -226,6 +311,33 @@
 
     private static string InstanceTitle(EffectiveAgentConfig config, InstanceEditor editor) =>
         string.IsNullOrWhiteSpace(editor.DisplayName) ? config.Id : editor.DisplayName;
+
+    private bool IsSelected(EffectiveAgentConfig config) =>
+        _selectedId is { Length: > 0 } id &&
+        StringComparer.Ordinal.Equals(config.Id, id);
+
+    private void Select(string instanceId)
+    {
+        _selectedId = instanceId;
+        _adding = false;
+        _message = null;
+        _instanceMessage = null;
+    }
+
+    private void BeginAdd()
+    {
+        _adding = true;
+        _selectedId = null;
+        _message = null;
+        _instanceMessage = null;
+        _newInstanceId = null;
+    }
+
+    private void CancelAdd()
+    {
+        _adding = false;
+        _selectedId = Configs.FirstOrDefault()?.Id;
+    }
 
     private static AgentConfigSource SourceOf(EffectiveAgentConfig config) =>
         config.Sources.Values.Contains(AgentConfigSource.Project)
@@ -362,6 +474,9 @@
         {
             await Reload();
         }
+
+        _adding = false;
+        _selectedId = id;
     }
 
     /// <summary>

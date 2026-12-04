@@ -426,6 +426,10 @@ public sealed class RazorMarkupSpecs
             Path.Combine(root, "src", "Aiko.Pwa", "Pages", "SettingsEditor.razor"));
         var workflow = File.ReadAllText(
             Path.Combine(root, "src", "Aiko.Pwa", "Pages", "WorkflowInspector.razor"));
+        var launchMode = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "AgentLaunchModePanel.razor"));
+        var agentsPage = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "AgentsPage.razor"));
         var daemon = File.ReadAllText(
             Path.Combine(root, "src", "Aiko.Pwa", "Pages", "DaemonPage.razor"));
         var agentInstances = File.ReadAllText(
@@ -437,8 +441,11 @@ public sealed class RazorMarkupSpecs
         Assert.Contains("value=\"Worktree\"", settings, StringComparison.Ordinal);
         Assert.Contains("stage.AgentLaunchMode", workflow, StringComparison.Ordinal);
         Assert.Contains("ParseLaunchMode", workflow, StringComparison.Ordinal);
-        Assert.Contains("api/v1/settings/user", daemon, StringComparison.Ordinal);
-        Assert.Contains("SaveUserLaunchModeAsync", daemon, StringComparison.Ordinal);
+        Assert.Contains("api/v1/settings/user", launchMode, StringComparison.Ordinal);
+        Assert.Contains("SaveUserLaunchModeAsync", launchMode, StringComparison.Ordinal);
+        Assert.Contains("<AgentLaunchModePanel", agentsPage, StringComparison.Ordinal);
+        Assert.Contains("<AgentBridges", daemon, StringComparison.Ordinal);
+        Assert.DoesNotContain("SaveUserLaunchModeAsync", daemon, StringComparison.Ordinal);
         Assert.Contains("AgentEnabled", agentInstances, StringComparison.Ordinal);
         Assert.Contains("AgentPriority", agentInstances, StringComparison.Ordinal);
 

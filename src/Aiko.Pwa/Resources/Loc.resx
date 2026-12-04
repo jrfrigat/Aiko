@@ -1155,6 +1155,24 @@
   <data name="AgentInstancesTitle" xml:space="preserve">
     <value>Instances</value>
   </data>
+  <data name="AgentInstancesChoose" xml:space="preserve">
+    <value>Choose an instance to edit its settings.</value>
+  </data>
+  <data name="AgentInstancesAddTitle" xml:space="preserve">
+    <value>New instance</value>
+  </data>
+  <data name="AgentInstanceEditTitle" xml:space="preserve">
+    <value>Edit instance</value>
+  </data>
+  <data name="AgentDisabled" xml:space="preserve">
+    <value>disabled</value>
+  </data>
+  <data name="AgentPriorityValue" xml:space="preserve">
+    <value>priority {0}</value>
+  </data>
+  <data name="ProjectAgentsConnections" xml:space="preserve">
+    <value>Project connections</value>
+  </data>
   <data name="AgentsInstallationTitle" xml:space="preserve">
     <value>Installation agents</value>
   </data>

@@ -51,11 +51,19 @@ public sealed class AgentInstanceUiSpecs
             root, "src", "Aiko.Pwa", "Pages", "AgentInstances.razor"));
         var installation = File.ReadAllText(Path.Combine(
             root, "src", "Aiko.Pwa", "Pages", "AgentsPage.razor"));
+        var launchMode = File.ReadAllText(Path.Combine(
+            root, "src", "Aiko.Pwa", "Pages", "AgentLaunchModePanel.razor"));
+        var daemon = File.ReadAllText(Path.Combine(
+            root, "src", "Aiko.Pwa", "Pages", "DaemonPage.razor"));
         var project = File.ReadAllText(Path.Combine(
             root, "src", "Aiko.Pwa", "Pages", "ProjectAgentsPage.razor"));
 
-        // The shared editor is the only place the form lives: it edits display name, priority, the
-        // transport, the ACP executable and the environment, and it adds another instance of an adapter.
+        // The shared editor is the only place the form lives: a compact list on the left, the chosen
+        // instance's form beside it. It edits display name, priority, the transport, the ACP executable
+        // and the environment, and it adds another instance of an adapter.
+        Assert.Contains("aiko-agents", editor, StringComparison.Ordinal);
+        Assert.Contains("aiko-agent__open", editor, StringComparison.Ordinal);
+        Assert.Contains("AgentInstancesChoose", editor, StringComparison.Ordinal);
         Assert.Contains("AgentEnvironmentEditor.Load", editor, StringComparison.Ordinal);
         Assert.Contains("AgentEnvironmentHint", editor, StringComparison.Ordinal);
         Assert.Contains("AgentInstanceAdd", editor, StringComparison.Ordinal);
@@ -64,19 +72,30 @@ public sealed class AgentInstanceUiSpecs
         Assert.Contains("AgentResetToGlobal", editor, StringComparison.Ordinal);
         Assert.Contains("AgentResetToAdapter", editor, StringComparison.Ordinal);
 
-        // The installation screen owns the global list; the project screen owns the effective list and
-        // passes the project's own save and delete delegates.
+        // The installation screen owns the launch mode and the global list; the daemon keeps the bridges.
         Assert.Contains("@page \"/agents\"", installation, StringComparison.Ordinal);
         Assert.Contains("State.UserAgentConfigs", installation, StringComparison.Ordinal);
-        Assert.Contains("<AgentBridges", installation, StringComparison.Ordinal);
+        Assert.Contains("<AgentLaunchModePanel", installation, StringComparison.Ordinal);
+        Assert.DoesNotContain("<AgentBridges", installation, StringComparison.Ordinal);
+        Assert.DoesNotContain("Href=\"/daemon\"", installation, StringComparison.Ordinal);
+        Assert.Contains("api/v1/settings/user", launchMode, StringComparison.Ordinal);
+        Assert.Contains("SaveUserLaunchModeAsync", launchMode, StringComparison.Ordinal);
+        Assert.Contains("<AgentBridges", daemon, StringComparison.Ordinal);
+        Assert.DoesNotContain("SaveUserLaunchModeAsync", daemon, StringComparison.Ordinal);
+        Assert.DoesNotContain("Href=\"/agents\"", daemon, StringComparison.Ordinal);
+
+        // The project screen owns the effective list and passes the project's own save and delete
+        // delegates; the rail is the only way between the screens.
         Assert.Contains("@page \"/p/{ProjectId}/agents\"", project, StringComparison.Ordinal);
         Assert.Contains("State.AgentConfigs", project, StringComparison.Ordinal);
         Assert.Contains("DeleteProjectAgentConfigAsync", project, StringComparison.Ordinal);
+        Assert.DoesNotContain("Href=\"/agents\"", project, StringComparison.Ordinal);
+        Assert.DoesNotContain("SettingsHref", project, StringComparison.Ordinal);
 
-        // Settings points at the project screen instead of carrying the second editor.
+        // Settings carries no second editor and no second link: the project's rail item leads there.
         var settings = File.ReadAllText(Path.Combine(
             root, "src", "Aiko.Pwa", "Pages", "ProjectSettingsPage.razor"));
-        Assert.Contains("AgentsHref(board.Project.Handle)", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("AgentsHref", settings, StringComparison.Ordinal);
         Assert.DoesNotContain("AgentEnvironmentEditor.Load", settings, StringComparison.Ordinal);
         Assert.DoesNotContain("AddInstanceAsync", settings, StringComparison.Ordinal);
 

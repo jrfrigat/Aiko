@@ -36,19 +36,6 @@ else
            of stages reads fine beside the scoring tables rather than above them. *@
         <SettingsEditor ProjectId="@board.Project.Id">
             <ExtraNarrowContent>
-                @* The agents themselves have a screen of their own: settings keeps the project's
-                   configuration and points at the editor instead of carrying a second copy of it. *@
-                <FlarePaper Elevation="0" Padding="FlareSpacing.Large" Square="true" Class="aiko-panel">
-                    <FlareStack Gap="FlareSpacing.Small">
-                        <FlareText Element="h3" Typo="TypographyScale.TitleSmall">@Loc.Get("Agents")</FlareText>
-                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                            @Loc.Get("ProjectAgentsHint")
-                        </FlareText>
-                        <FlareNavLink Href="@AgentsHref(board.Project.Handle)">
-                            <ChildContent>@Loc.Get("AgentsOpen")</ChildContent>
-                        </FlareNavLink>
-                    </FlareStack>
-                </FlarePaper>
                 @* The linked-projects registry has a screen of its own, reached from the rail: one place to
                    edit a link, with room for correcting a description rather than only adding and removing
                    one. This panel says where that screen is, so the settings page still answers the question
@@ -124,13 +111,6 @@ else
     /// </summary>
     private static string ReleaseHref(string projectHandle) =>
         ProjectRoutes.Release(projectHandle);
-
-    /// <summary>
-    /// Where the project's agents are edited now. The editor lives on its own screen, next to the
-    /// installation's, so this page points at it instead of carrying the second copy.
-    /// </summary>
-    private static string AgentsHref(string projectHandle) =>
-        ProjectRoutes.Section(projectHandle, "agents");
 
     /// <summary>
     /// Writes one pipeline of this project and reloads the board, so the editor's revision follows. Returns
