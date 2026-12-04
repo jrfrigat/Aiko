@@ -89,7 +89,7 @@ directories and the database are never deleted automatically.
 dotnet test Aiko.slnx
 ```
 
-1033 xUnit facts across four suites: domain rules, infrastructure/file/SQLite behavior, daemon
+1048 xUnit facts across four suites: domain rules, infrastructure/file/SQLite behavior, daemon
 integration (MCP tools plus the REST API, its status codes and the loopback/Host/Origin guard) and the
 client JSON contract. The integration suite boots its own daemon on a random port with an isolated
 database - no manual orchestration needed.
@@ -131,6 +131,9 @@ database - no manual orchestration needed.
   attempt history, and its pause, resume and cancel reach the process. A confidently recognised
   rate limit hands an automatic run to the next allowed instance; a daemon restart marks runs that
   lost their process as needing attention.
+- **Live updates** - the board, stage states, the card's runs, log, feed and documents, the command
+  queue and the release screen follow the daemon over one SSE stream per project; a dropped stream
+  reconnects and replays, and a returning tab catches up
 - **Shared or isolated workspace** - `shared` runs in the checkout you have open; `worktree` gives
   every execution a detached Git worktree under `%LOCALAPPDATA%\Aiko\worktrees`, which a hand-off
   keeps and Aiko never deletes by itself

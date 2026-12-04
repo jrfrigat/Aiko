@@ -768,6 +768,14 @@ id. The full log is read page by page over REST -
 not hold it in memory. The card's run panel follows the stream and can stop following without stopping the
 agent.
 
+The stream carries `card.updated`, `relations.updated`, `execution.updated`, `execution.log`,
+`commands.updated`, `releases.updated`, `release-plan.updated`, `discussion.updated` and
+`artifacts.updated`; the screens apply them to the data they show. Replaying is what makes a reconnect
+lossless: the server answers `Last-Event-ID` from the project's journal, and the live reader skips ids it
+has already delivered. A returning tab re-reads the board and the card's own data as a second safety net.
+The browser holds one stream per project through a SharedWorker, falling back to a per-tab EventSource
+where the worker is unavailable.
+
 ## 18. Kanban projections
 
 A projection is a saved view configuration.

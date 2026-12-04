@@ -427,6 +427,26 @@ children of a container, creating the ones a stage calls for and working each of
 to the parent, with the parent's run parked so the tree keeps one run slot - and even it stops for a
 question to the user, a failure or a rate limit, a forbidden policy or a missing required artifact.
 
+## Live updates
+
+The board and the card page follow the daemon without a reload. One SSE stream per project per browser
+- shared by every tab where the browser supports a SharedWorker - carries the changes, and the screen
+applies each one to the data it already shows:
+
+- the board: a card created, edited, moved or archived, and a relation change;
+- stage states: a run starting, completing, pausing or needing attention;
+- the card: its runs and attempts, the live agent log, the discussion feed, the artifact list and the
+  open document, and the release the card went into;
+- the command queue: a command placed, taken or closed;
+- the release screen: a recorded release and a changed release plan.
+
+A dropped stream reconnects on its own and replays the events it missed, and a tab that comes back to
+the foreground re-reads what it shows. The shell's badge names the stream's state, so a stale screen
+reads as a cause rather than as a mystery.
+
+Settings, linked projects, project memory, the workflow editor and the agent configurations are read
+when their screen opens: changing them in another tab does not repaint the one you are looking at yet.
+
 ## Git
 
 Aiko does not reimplement git: it runs the `git` client on your machine as a command and reads what it says.
