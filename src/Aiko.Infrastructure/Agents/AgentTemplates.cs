@@ -199,7 +199,9 @@ internal static class AgentTemplates
 
         Then call aiko_create_card with that type's kind, a clear title taken from what the user asked for, an
         own priority and, for work that changes files, the declared scope patterns - and nothing else. Aiko
-        names the card and lands it in the type's backlog stage, so never invent a card id or a stage.
+        names the card and lands it in the type's backlog stage, so never invent a card id or a stage. Do not
+        list cards to create one: if you need a parent or an existing card, find it with aiko_list_cards
+        (thin, optionally search) and read it with aiko_get_card - never request fullCards for a lookup.
 
         Give the card both of its texts. Put the user's own wording into request - verbatim, or as close as you
         can get it without tidying it up into a task: the request records what was asked for, and the card stops
@@ -239,7 +241,9 @@ internal static class AgentTemplates
 
         Then link it to its parent: call aiko_link_cards with the PARENT card id as sourceCardId, the new
         sub-card id as targetCardId and "parent-child" as the relation type. The edge points from the parent
-        to the child; the other way round the board would show the sub-card as the parent.
+        to the child; the other way round the board would show the sub-card as the parent. Find the parent by
+        the id the user gave; if you have to search, use aiko_list_cards (thin, optionally search) and read
+        the parent with aiko_get_card - never request fullCards for a lookup.
 
         Finally estimate the new card exactly as the aiko-create procedure does - the creation answer already
         carries the card's revision, so judge the size step and every criterion the project defines, and
@@ -585,7 +589,9 @@ internal static class AgentTemplates
     public const string Status =
         """
         Summarize the current work: list cards with aiko_list_cards and their executions to report
-        what is in progress, what is waiting for the user and what is done.
+        what is in progress, what is waiting for the user and what is done. Use the thin list; do not pass
+        fullCards or history unless the question is about the archive or a small, filtered set, and read one
+        card whole with aiko_get_card.
         """;
 
     /// <summary>
@@ -927,7 +933,10 @@ internal static class AgentTemplates
         user a question, when an agent fails or hits its limit, when a stage forbids an action, or when a
         required artifact cannot be produced. Read the
         project context before touching files. Warn before modifying files outside the card scopeFiles and
-        record the actual changed files. A project can be linked to other projects: aiko_list_links lists them
+        record the actual changed files. Read card lists in their thin form (aiko_list_cards and
+        aiko_list_board default to it); fullCards is for a small, filtered set of whole documents, and
+        history adds the archive - neither is for finding current work. A project can be linked to other
+        projects: aiko_list_links lists them
         with what each one is for, where its reference lives and when work belongs there. Before you reach for
         something a neighbour owns - a library, a component, a pattern - read the reference its entry names and
         search this project's memory first, rather than inferring it from a package installed here: the
@@ -965,6 +974,8 @@ internal static class AgentTemplates
         returning to its parent, and still stops on a question to the user, a failure or a forbidden action.
         A project linked to this one is read with aiko_list_links: before you reach for something the neighbour
         owns, read the reference its entry names rather than inferring it from a package installed here.
+        Read card lists thin: fullCards is for a small, filtered set, and history adds the archive - neither
+        is for finding current work.
         Work that belongs to a neighbour is filed with aiko_create_card_in_project and started there with
         aiko_start_linked_stage.
         Produce the stage's artifacts and keep card

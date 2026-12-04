@@ -729,13 +729,59 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
 
         var withArchive = await client.CallToolAsync(
             "aiko_list_cards",
-            new Dictionary<string, object?> { ["includeArchived"] = true },
+            new Dictionary<string, object?> { ["history"] = true },
             cancellationToken: CancellationToken.None);
         Assert.False(withArchive.IsError == true, FirstText(withArchive));
         Assert.Contains(
             putAway,
             JsonDocument.Parse(FirstText(withArchive)!).RootElement.EnumerateArray()
                 .Select(card => card.GetProperty("reference").GetProperty("cardId").GetString()));
+
+        // A search narrows the list to one card by id or title, and stays inside the active set.
+        var searched = await client.CallToolAsync(
+            "aiko_list_cards",
+            new Dictionary<string, object?> { ["search"] = "A card the board still counts" },
+            cancellationToken: CancellationToken.None);
+        Assert.False(searched.IsError == true, FirstText(searched));
+        var searchedIds = JsonDocument.Parse(FirstText(searched)!).RootElement.EnumerateArray()
+            .Select(card => card.GetProperty("reference").GetProperty("cardId").GetString())
+            .ToArray();
+        Assert.Contains(kept, searchedIds);
+        Assert.DoesNotContain(putAway, searchedIds);
+
+        // The archived card is reached only when history is asked for as well.
+        var searchedHistory = await client.CallToolAsync(
+            "aiko_list_cards",
+            new Dictionary<string, object?> { ["search"] = "put away", ["history"] = true },
+            cancellationToken: CancellationToken.None);
+        Assert.False(searchedHistory.IsError == true, FirstText(searchedHistory));
+        var historyIds = JsonDocument.Parse(FirstText(searchedHistory)!).RootElement.EnumerateArray()
+            .Select(card => card.GetProperty("reference").GetProperty("cardId").GetString())
+            .ToArray();
+        Assert.Contains(putAway, historyIds);
+        Assert.DoesNotContain(kept, historyIds);
+
+        // A whole-card list without any narrowing is refused: the answer could be the whole project.
+        var tooWide = await client.CallToolAsync(
+            "aiko_list_cards",
+            new Dictionary<string, object?> { ["fullCards"] = true },
+            cancellationToken: CancellationToken.None);
+        Assert.True(tooWide.IsError == true);
+        Assert.Contains("narrow", FirstText(tooWide), StringComparison.Ordinal);
+
+        // With a search, the full document is allowed - and it carries what the thin list leaves out.
+        var full = await client.CallToolAsync(
+            "aiko_list_cards",
+            new Dictionary<string, object?>
+            {
+                ["search"] = "A card the board still counts",
+                ["fullCards"] = true
+            },
+            cancellationToken: CancellationToken.None);
+        Assert.False(full.IsError == true, FirstText(full));
+        var fullCard = Assert.Single(
+            JsonDocument.Parse(FirstText(full)!).RootElement.EnumerateArray().ToArray());
+        Assert.True(fullCard.TryGetProperty("metadata", out _));
 
         // The card itself is not gone: reading it by id still answers with the whole document.
         var read = await client.CallToolAsync(

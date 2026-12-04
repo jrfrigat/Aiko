@@ -439,7 +439,7 @@ it, so "finished" has one definition rather than two. `CardArchiving.Refuse` gat
 there, an open run, not finished) and `CardArchiving.RefuseWork` refuses starting a stage on, or moving, a card
 that is in the archive. The board snapshot carries the archive beside its cards (`ArchivedCards`, null from an
 older daemon reading as an empty archive), the work queue and both metric groupings leave archivable cards out,
-and `aiko_list_cards` leaves them out unless `includeArchived` is true. Nothing is hidden from a reader, though:
+and `aiko_list_cards` leaves them out unless `history` is true. Nothing is hidden from a reader, though:
 `aiko_get_card`, `aiko_get_card_artifact` and `aiko_list_comments` answer for a card in the archive exactly as
 they always did.
 
@@ -581,7 +581,7 @@ shipped.
 | :-- | :-- |
 | REST | `PUT .../cards/{cardId}/archive` with `{ archived, expectedRevision }` - one route for both directions, held to the same revision check as the stage route |
 | REST | `POST .../cards/archive-finished` - the board's own tidy-up: every card standing in the reserved `done` stage goes to the archive in one request, and the answer says what went and what the gate refused. The body is optional: `{ cardIds: [...] }` narrows the same action to the cards named, which is how the release page asks it. The gate is asked per card, exactly as the single-card route asks it, and the reads behind it happen once for the whole request |
-| MCP | `aiko_archive_card(cardId, expectedRevision)` and `aiko_restore_card(cardId, expectedRevision)`; `aiko_list_cards` takes `includeArchived`; `aiko_start_stage` and both move routes refuse a card that is in the archive |
+| MCP | `aiko_archive_card(cardId, expectedRevision)` and `aiko_restore_card(cardId, expectedRevision)`; `aiko_list_cards` takes `history`; `aiko_start_stage` and both move routes refuse a card that is in the archive |
 | UI | Board - the view group's *Archive*: the cards that were put away, each with its type, the stage it came from and the moment, and a button that returns one; a card's own panel offers putting it away (only once it is finished) or bringing it back. The board's action row carries *Send the finished ones to the archive*, offered over the work alone, and its result line names the cards the gate would not take; one release's own page carries the same action narrowed to the cards that release names |
 | Storage | the mark in `metadata.archivedAt` of `card.json`. No projection change: the two metric queries skip archivable cards with `json_extract`, and `ICardStore.ListAsync` keeps returning every card, because the id generator and the doctor must still see what is archived |
 
@@ -708,6 +708,14 @@ artifact with `aiko_save_card_artifact`. Opening a file under `.aiko` to learn t
 violation of the working contract rather than a shortcut: what the agent acts on has to be what the daemon
 knows, and a document written past the daemon is a document nobody else sees. A card whose subject is the
 `.aiko` format itself is the exception - there the file is the work.
+
+A card list answers thin by default, and the archive is not part of it: `aiko_list_cards` and
+`aiko_list_board` return what the board shows, which is enough to find a card and decide about it, and
+`aiko_get_card` reads one card whole. `fullCards` is the exception for a small, filtered set - the whole
+documents of an entire project are a size nobody wants to read by accident, so `aiko_list_cards` refuses it
+without `kind`, `stageId` or `search`. `search` matches a card's id or title, which answers "does this card
+exist" without listing the project; `history` adds the archive and is for looking back and for audits, not for
+finding current work.
 
 Passing the URL through `AIKO_MCP_URL` is allowed. The proxy works at the raw transport level,
 exits when stdin closes, reserves stdout for MCP only and accepts exclusively a loopback HTTP(S)

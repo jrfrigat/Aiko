@@ -128,6 +128,9 @@ internal sealed class ProjectContextTools(
             recorded there precisely so that an agent does not have to guess where the neighbour's documentation
             lives, and a package installed here is not the same thing as its reference.
 
+            aiko_list_cards and aiko_list_board answer thin by default. fullCards is rarely needed and only for a
+            small filtered set; history adds the archive; search finds one card.
+
             The state of the project is read and written through these tools - the queue with
             aiko_list_work_queue, a card with aiko_get_card, what sits beside it with aiko_save_card_artifact,
             the links with aiko_list_links, the discussion with aiko_list_comments. Do not open a file

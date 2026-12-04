@@ -38,7 +38,8 @@ card has reached the end of its pipeline - and from then on it is out of the col
 while its page, feed, runs, artifacts, scores and relations stay exactly as they were. The archive view lists
 what is in there with each card's type, the stage it was put away in and when, and returns one to the board with
 a single button. Putting a card away never deletes anything, and the card list an agent reads leaves the archive
-out as well - unless the agent asks for it with `includeArchived`.
+out as well: by default it holds only active cards, and an agent asks for the archive with `history` when the
+question is about the past rather than about current work.
 
 ## The backlog
 

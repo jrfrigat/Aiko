@@ -41,26 +41,55 @@ internal sealed class CardTools(
 {
     [McpServerTool(Name = "aiko_list_cards", Title = "List Aiko cards")]
     [Description(
-        "Lists cards in the current project. Archived cards are left out unless they are asked for, so what an "
-        + "agent sees is what the board shows.")]
+        "Lists cards in the current project. By default only active cards are returned - the archive stays "
+        + "out, which is what the board shows. The list is thin: enough to find a card and decide about it; "
+        + "read one card whole with aiko_get_card. fullCards is for a small, filtered set of whole documents; "
+        + "history adds the archive and is for looking back, not for finding current work.")]
     public async Task<string> ListCardsAsync(
         [Description("Optional card kind: story, task, or any type the project defines. Pass null for all.")]
         string? kind = null,
         [Description("Optional stage id. Pass null for all stages.")]
         string? stageId = null,
         [Description(
-            "True to include the cards that were put away; false (the default) lists the board, which is what a "
-            + "person sees.")]
-        bool includeArchived = false,
+            "True to include the archived cards as well as the active ones. The default, false, lists only "
+            + "active cards - the board a person sees. Use it rarely: it is for history and audits, not for "
+            + "finding current work.")]
+        bool history = false,
         [Description(
-            "True to answer with the whole cards; false (the default) with the thin ones - id, type, stage, "
-            + "size and priority. Read one card whole with aiko_get_card.")]
+            "Optional text matched against a card's id or title, ignoring case. Use it to find one card without "
+            + "listing the project.")]
+        string? search = null,
+        [Description(
+            "True to answer with the whole cards. Rarely needed: it returns every card's requirements and "
+            + "metadata and can be very large, so it is allowed only together with kind, stageId or search. "
+            + "For one card, read it with aiko_get_card.")]
         bool fullCards = false,
         CancellationToken cancellationToken = default)
     {
         var projectId = GetProjectId();
+        var query = search?.Trim();
+        if (fullCards &&
+            string.IsNullOrWhiteSpace(kind) &&
+            string.IsNullOrWhiteSpace(stageId) &&
+            string.IsNullOrEmpty(query))
+        {
+            throw new InvalidOperationException(
+                "aiko_list_cards cannot answer with the whole cards of the entire project: pass kind, stageId "
+                + "or search to narrow it, or read one card with aiko_get_card. The thin list is the default "
+                + "and is enough to find a card.");
+        }
+
         var stored = await cards.ListAsync(projectId, cancellationToken);
-        var result = includeArchived ? stored : CardArchiving.OnBoard(stored);
+        var result = history ? stored : CardArchiving.OnBoard(stored);
+        if (!string.IsNullOrEmpty(query))
+        {
+            result = result
+                .Where(card =>
+                    card.Reference.CardId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                    card.Title.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+        }
+
         if (!string.IsNullOrWhiteSpace(kind))
         {
             var parsedKind = ParseCardKind(kind);

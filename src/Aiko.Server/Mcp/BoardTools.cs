@@ -36,8 +36,8 @@ internal sealed class BoardTools(
         + "from the card and its parent, not the card's own score.")]
     public async Task<string> ListBoardAsync(
         [Description(
-            "True to answer with the whole cards; false (the default) with the thin ones - id, type, stage, "
-            + "size and priority. Read one card whole with aiko_get_card.")]
+            "True to answer with the whole cards. Rarely needed: it returns every card's requirements and "
+            + "metadata and can be very large. Prefer the thin list, and read one card whole with aiko_get_card.")]
         bool fullCards = false,
         CancellationToken cancellationToken = default)
     {
