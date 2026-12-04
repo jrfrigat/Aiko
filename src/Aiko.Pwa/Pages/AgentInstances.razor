@@ -1,6 +1,8 @@
 @inject WorkspaceState State
 @inject IJSRuntime JS
 
+<NavigationLock ConfirmExternalNavigation="@HasUnsavedEdits" OnBeforeInternalNavigation="ConfirmNavigationAsync" />
+
 @* The instances as the rest of the cockpit lists things: a compact list on the left, the editor of the
    chosen one beside it. Six defaults no longer mean six full forms on the page. The page owns the scope
    and the addresses; this component owns the form and never talks to the API itself. *@
@@ -194,6 +196,7 @@
 
                         <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Wrap="true">
                             <FlareButton Variant="ButtonVariant.Filled" Size="ButtonSize.Sm"
+                                         Loading="@editor.Saving"
                                          OnClick="() => SaveAgentAsync(selected)">
                                 @Loc.Get("SaveAgent")
                             </FlareButton>
@@ -228,6 +231,17 @@
     private string? _instanceMessage;
     private string? _message;
     private bool _hasError;
+
+    private bool HasUnsavedEdits =>
+        !string.IsNullOrEmpty(_newInstanceId) || instanceEditors.Values.Any(editor => editor.IsDirty);
+
+    private async Task ConfirmNavigationAsync(LocationChangingContext context)
+    {
+        if (HasUnsavedEdits && !await BrowserPrompt.ConfirmAsync(JS, Loc.Get("LeaveWithUnsavedEdits")))
+        {
+            context.PreventNavigation();
+        }
+    }
 
     /// <summary>The installation screen leaves this null; the project screen passes its project id.</summary>
     [Parameter] public string? ProjectId { get; set; }
@@ -290,6 +304,9 @@
     /// <summary>What one instance's form holds while it is being edited.</summary>
     private sealed class InstanceEditor
     {
+        private EditorFields? _savedFields;
+        private (string Key, string Value, bool Secret)[] _savedEnvironment = [];
+
         public string AdapterId { get; init; } = string.Empty;
         public string DisplayName { get; set; } = string.Empty;
         public bool Enabled { get; set; } = true;
@@ -297,7 +314,25 @@
         public AgentTransport Transport { get; set; }
         public string Executable { get; set; } = string.Empty;
         public AgentEnvironmentEditor Environment { get; init; } = new();
+        public bool Saving { get; set; }
+
+        public bool IsDirty => _savedFields != CaptureFields() ||
+            !_savedEnvironment.SequenceEqual(EnvironmentRows());
+
+        public EditorFields CaptureFields() => new(DisplayName, Enabled, Priority, Transport, Executable);
+
+        public IEnumerable<(string Key, string Value, bool Secret)> EnvironmentRows() =>
+            Environment.Entries.Select(entry => (entry.Key, entry.Value, entry.Secret));
+
+        public void MarkSaved(EditorFields fields, (string Key, string Value, bool Secret)[] environment)
+        {
+            _savedFields = fields;
+            _savedEnvironment = environment;
+        }
     }
+
+    private sealed record EditorFields(
+        string DisplayName, bool Enabled, int Priority, AgentTransport Transport, string Executable);
 
     private InstanceEditor Editor(EffectiveAgentConfig config)
     {
@@ -316,6 +351,7 @@
             Executable = config.Acp?.Executable ?? string.Empty,
             Environment = AgentEnvironmentEditor.Load(config.Acp?.Environment, config.Acp?.SecretKeys)
         };
+        editor.MarkSaved(editor.CaptureFields(), editor.EnvironmentRows().ToArray());
         instanceEditors[config.Id] = editor;
         return editor;
     }
@@ -341,12 +377,12 @@
         _selectedId = null;
         _message = null;
         _instanceMessage = null;
-        _newInstanceId = null;
     }
 
     private void CancelAdd()
     {
         _adding = false;
+        _newInstanceId = null;
         _selectedId = Configs.FirstOrDefault()?.Id;
     }
 
@@ -422,7 +458,7 @@
 
     private async Task SaveAgentAsync(EffectiveAgentConfig config)
     {
-        if (Save is null || !instanceEditors.TryGetValue(config.Id, out var editor))
+        if (Save is null || !instanceEditors.TryGetValue(config.Id, out var editor) || editor.Saving)
         {
             return;
         }
@@ -436,7 +472,9 @@
                 Environment: editor.Environment.ToEnvironment(),
                 SecretKeys: editor.Environment.SecretKeys())
             : null;
-        var saved = await Save(new AgentConfig(
+        var savedFields = editor.CaptureFields();
+        var savedEnvironment = editor.EnvironmentRows().ToArray();
+        var configuration = new AgentConfig(
             Id: config.Id,
             AdapterId: editor.AdapterId,
             DisplayName: string.IsNullOrWhiteSpace(editor.DisplayName)
@@ -445,9 +483,21 @@
             Enabled: editor.Enabled,
             Priority: editor.Priority,
             Transport: editor.Transport,
-            Acp: acp));
+            Acp: acp);
+        bool saved;
+        editor.Saving = true;
+        try
+        {
+            saved = await Save(configuration);
+        }
+        finally
+        {
+            editor.Saving = false;
+        }
+
         if (saved)
         {
+            editor.MarkSaved(savedFields, savedEnvironment);
             _message = Loc.Get("SettingsSaved");
             _hasError = false;
         }

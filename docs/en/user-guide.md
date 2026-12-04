@@ -164,6 +164,8 @@ configured, in which case the button completes it. An agent that is not on `PATH
 
 The **Agents** page within a project loads that project's effective configuration before opening the
 editor. If the load fails, use **Retry** on the page.
+Both the installation and project agent editors ask before leaving with unsaved changes. Cancel the
+prompt to keep editing, or save the instance before leaving.
 
 ## Settings
 

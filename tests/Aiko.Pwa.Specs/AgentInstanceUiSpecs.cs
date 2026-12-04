@@ -111,6 +111,9 @@ public sealed class AgentInstanceUiSpecs
         Assert.Contains("aiko-agent__open", editor, StringComparison.Ordinal);
         Assert.Contains("AgentInstancesChoose", editor, StringComparison.Ordinal);
         Assert.Contains("AgentEnvironmentEditor.Load", editor, StringComparison.Ordinal);
+        Assert.Contains("<NavigationLock ConfirmExternalNavigation=\"@HasUnsavedEdits\"", editor, StringComparison.Ordinal);
+        Assert.Contains("context.PreventNavigation()", editor, StringComparison.Ordinal);
+        Assert.Contains("editor.MarkSaved(savedFields, savedEnvironment)", editor, StringComparison.Ordinal);
         Assert.Contains("AgentEnvironmentRow", editor, StringComparison.Ordinal);
         Assert.Contains("AgentEnvVariables", editor, StringComparison.Ordinal);
         Assert.Contains("AgentEnvSecrets", editor, StringComparison.Ordinal);
