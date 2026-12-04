@@ -1,0 +1,91 @@
+namespace Aiko.Application.Agents;
+
+/// <summary>How an agent's ACP bridge is launched.</summary>
+public enum AgentAcpLaunchMode
+{
+    /// <summary>A command and its arguments, entered by the person.</summary>
+    Command,
+
+    /// <summary>A native ACP bridge executable, such as the Claude Code native bridge.</summary>
+    Native,
+
+    /// <summary>The npm adapter started through <c>npx</c>.</summary>
+    Npx
+}
+
+/// <summary>
+/// Resolves an ACP launch mode into the executable and arguments Aiko stores and starts.
+/// </summary>
+public static class AgentAcpLaunch
+{
+    /// <summary>The launcher the npm adapter runs through.</summary>
+    public const string NpxExecutable = "npx";
+
+    /// <summary>The npm package that provides the Claude Code ACP adapter, unless a configuration names another.</summary>
+    public const string DefaultNpxPackage = "@zed-industries/claude-code-acp";
+
+    /// <summary>
+    /// The mode a configuration runs with: the stored one, or the one its executable implies for a
+    /// configuration written before the mode existed.
+    /// </summary>
+    /// <param name="config">The ACP configuration, or null.</param>
+    /// <returns>The stored mode, or <see cref="AgentAcpLaunchMode.Command"/> for a command that is not npx.</returns>
+    public static AgentAcpLaunchMode ModeOf(AgentAcpConfig? config) =>
+        config?.Mode ?? (IsNpxLauncher(config?.Executable)
+            ? AgentAcpLaunchMode.Npx
+            : AgentAcpLaunchMode.Command);
+
+    /// <summary>The npm package a configuration names, or the default Claude Code adapter.</summary>
+    /// <param name="config">The ACP configuration, or null.</param>
+    /// <returns>The package after <c>-y</c>, or <see cref="DefaultNpxPackage"/>.</returns>
+    public static string PackageOf(AgentAcpConfig? config)
+    {
+        var args = config?.Args;
+        return args is { Count: > 1 } && string.Equals(args[0], "-y", StringComparison.Ordinal)
+            ? args[1]
+            : DefaultNpxPackage;
+    }
+
+    /// <summary>Whether an executable is the npx launcher.</summary>
+    /// <param name="executable">The executable to check.</param>
+    /// <returns>
+    /// True when the file name is <c>npx</c> or <c>npx.cmd</c>, ignoring case, surrounding space and the
+    /// directory it is written in.
+    /// </returns>
+    public static bool IsNpxLauncher(string? executable)
+    {
+        var name = executable?.Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            return false;
+        }
+
+        var separator = name.LastIndexOfAny(['\\', '/']);
+        var file = separator >= 0 ? name[(separator + 1)..] : name;
+        return string.Equals(file, NpxExecutable, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(file, NpxExecutable + ".cmd", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The executable and arguments a mode stores.</summary>
+    /// <param name="mode">The chosen launch mode.</param>
+    /// <param name="executable">The executable entered for Command or Native.</param>
+    /// <param name="arguments">The arguments entered for Command or Native.</param>
+    /// <param name="package">The npm package entered for Npx.</param>
+    /// <returns>The executable and arguments Aiko starts.</returns>
+    public static (string Executable, IReadOnlyList<string> Args) Resolve(
+        AgentAcpLaunchMode mode,
+        string? executable,
+        IReadOnlyList<string>? arguments,
+        string? package)
+    {
+        if (mode == AgentAcpLaunchMode.Npx)
+        {
+            var name = string.IsNullOrWhiteSpace(package) ? DefaultNpxPackage : package.Trim();
+            return (NpxExecutable, ["-y", name]);
+        }
+
+        return (
+            string.IsNullOrWhiteSpace(executable) ? string.Empty : executable.Trim(),
+            arguments ?? []);
+    }
+}

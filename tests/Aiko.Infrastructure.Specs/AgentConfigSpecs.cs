@@ -335,6 +335,45 @@ public class AgentConfigSpecs
     }
 
     [Fact]
+    public async Task The_acp_launch_mode_is_inherited_unless_a_layer_states_it()
+    {
+        await WithStoreAsync(async (service, _, project) =>
+        {
+            await service.SaveUserAsync(
+                new AgentConfig(
+                    Id: "claude-code",
+                    Acp: new AgentAcpConfig(Executable: "npx", Mode: AgentAcpLaunchMode.Native)),
+                CancellationToken.None);
+            await service.SaveProjectAsync(
+                project.Id,
+                new AgentConfig(
+                    Id: "claude-code",
+                    Acp: new AgentAcpConfig(
+                        Environment: new Dictionary<string, string> { ["A"] = "1" })),
+                CancellationToken.None);
+
+            var inherited = await service.GetEffectiveAsync(
+                project.Id,
+                "claude-code",
+                CancellationToken.None);
+            Assert.Equal(AgentAcpLaunchMode.Native, inherited.Acp!.Mode);
+
+            await service.SaveProjectAsync(
+                project.Id,
+                new AgentConfig(
+                    Id: "claude-code",
+                    Acp: new AgentAcpConfig(Mode: AgentAcpLaunchMode.Npx)),
+                CancellationToken.None);
+
+            var overridden = await service.GetEffectiveAsync(
+                project.Id,
+                "claude-code",
+                CancellationToken.None);
+            Assert.Equal(AgentAcpLaunchMode.Npx, overridden.Acp!.Mode);
+        });
+    }
+
+    [Fact]
     public void Masking_hides_secrets_and_keeps_public_variables()
     {
         var config = new EffectiveAgentConfig(

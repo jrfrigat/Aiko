@@ -444,7 +444,8 @@ public sealed class AgentConfigService(
             StartTimeoutSeconds: layer.StartTimeoutSeconds,
             TurnTimeoutMinutes: layer.TurnTimeoutMinutes,
             Environment: environment,
-            SecretKeys: secretKeys);
+            SecretKeys: secretKeys,
+            Mode: layer.Mode ?? current?.Mode);
     }
 
     private static AgentSdkConfig MergeSdk(AgentSdkConfig? current, AgentSdkConfig layer)

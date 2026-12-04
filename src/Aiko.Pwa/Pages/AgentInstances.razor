@@ -147,11 +147,37 @@
                             </AikoSelectField>
                             @if (editor.Transport == AgentTransport.Acp)
                             {
-                                <AikoField Label="@Loc.Get("AgentAcpExecutable")"
-                                           Value="@editor.Executable"
-                                           ValueChanged="value => editor.Executable = value ?? string.Empty" />
+                                <AikoSelectField Label="@Loc.Get("AgentAcpLaunch")"
+                                                 Value="@editor.LaunchMode.ToString()"
+                                                 ValueChanged="value => SelectLaunchMode(editor, value)">
+                                    <option value="Command">@Loc.Get("AgentAcpLaunchCommand")</option>
+                                    <option value="Native">@Loc.Get("AgentAcpLaunchNative")</option>
+                                    <option value="Npx">@Loc.Get("AgentAcpLaunchNpx")</option>
+                                </AikoSelectField>
                             }
                         </div>
+                        @if (editor.Transport == AgentTransport.Acp)
+                        {
+                            <div class="aiko-form-row aiko-form-row--auto">
+                                @if (editor.LaunchMode == AgentAcpLaunchMode.Npx)
+                                {
+                                    <AikoField Label="@Loc.Get("AgentAcpPackage")"
+                                               Value="@editor.Package"
+                                               ValueChanged="value => editor.Package = value ?? string.Empty" />
+                                }
+                                else
+                                {
+                                    <AikoField Label="@Loc.Get(editor.LaunchMode == AgentAcpLaunchMode.Native ? "AgentAcpNativeExecutable" : "AgentAcpExecutable")"
+                                               Value="@editor.Executable"
+                                               ValueChanged="value => editor.Executable = value ?? string.Empty" />
+                                    <AikoField Label="@Loc.Get("AgentAcpArguments")"
+                                               Hint="@Loc.Get("AgentAcpArgumentsHint")"
+                                               Rows="3"
+                                               Value="@editor.Arguments"
+                                               ValueChanged="value => editor.Arguments = value ?? string.Empty" />
+                                }
+                            </div>
+                        }
 
                         @if (editor.Transport == AgentTransport.Acp)
                         {
@@ -332,7 +358,10 @@
         public bool Enabled { get; set; } = true;
         public int Priority { get; set; }
         public AgentTransport Transport { get; set; }
+        public AgentAcpLaunchMode LaunchMode { get; set; }
         public string Executable { get; set; } = string.Empty;
+        public string Arguments { get; set; } = string.Empty;
+        public string Package { get; set; } = AgentAcpLaunch.DefaultNpxPackage;
         public AgentEnvironmentEditor Environment { get; init; } = new();
         public IReadOnlyDictionary<AgentEnvironmentEntry, AgentEnvironmentNameError> EnvironmentErrors { get; set; } =
             new Dictionary<AgentEnvironmentEntry, AgentEnvironmentNameError>();
@@ -341,7 +370,8 @@
         public bool IsDirty => _savedFields != CaptureFields() ||
             !_savedEnvironment.SequenceEqual(EnvironmentRows());
 
-        public EditorFields CaptureFields() => new(DisplayName, Enabled, Priority, Transport, Executable);
+        public EditorFields CaptureFields() =>
+            new(DisplayName, Enabled, Priority, Transport, LaunchMode, Executable, Arguments, Package);
 
         public IEnumerable<(string Key, string Value, bool Secret)> EnvironmentRows() =>
             Environment.Entries.Select(entry => (entry.Key, entry.Value, entry.Secret));
@@ -354,7 +384,14 @@
     }
 
     private sealed record EditorFields(
-        string DisplayName, bool Enabled, int Priority, AgentTransport Transport, string Executable);
+        string DisplayName,
+        bool Enabled,
+        int Priority,
+        AgentTransport Transport,
+        AgentAcpLaunchMode LaunchMode,
+        string Executable,
+        string Arguments,
+        string Package);
 
     private InstanceEditor Editor(EffectiveAgentConfig config)
     {
@@ -370,7 +407,10 @@
             Enabled = config.Enabled,
             Priority = config.Priority,
             Transport = config.Transport,
+            LaunchMode = AgentAcpLaunch.ModeOf(config.Acp),
             Executable = config.Acp?.Executable ?? string.Empty,
+            Arguments = string.Join("\n", config.Acp?.Args ?? []),
+            Package = AgentAcpLaunch.PackageOf(config.Acp),
             Environment = AgentEnvironmentEditor.Load(config.Acp?.Environment, config.Acp?.SecretKeys)
         };
         editor.MarkSaved(editor.CaptureFields(), editor.EnvironmentRows().ToArray());
@@ -448,6 +488,26 @@
         }
     }
 
+    private static void SelectLaunchMode(InstanceEditor editor, string? value)
+    {
+        if (!Enum.TryParse<AgentAcpLaunchMode>(value, out var mode))
+        {
+            return;
+        }
+
+        // The npx launcher is not a native bridge: switching to Native must not leave it in the path field.
+        if (mode == AgentAcpLaunchMode.Native && AgentAcpLaunch.IsNpxLauncher(editor.Executable))
+        {
+            editor.Executable = string.Empty;
+        }
+
+        editor.LaunchMode = mode;
+    }
+
+    /// <summary>Reads one argument per line; surrounding space and empty lines are dropped.</summary>
+    private static IReadOnlyList<string> ParseArguments(string text) =>
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     private static void AddVariable(InstanceEditor editor) => editor.Environment.Add(secret: false);
 
     private static void AddSecret(InstanceEditor editor) => editor.Environment.Add(secret: true);
@@ -524,15 +584,21 @@
             }
         }
 
-        var acp = editor.Transport == AgentTransport.Acp
-            ? new AgentAcpConfig(
-                Executable: string.IsNullOrWhiteSpace(editor.Executable)
-                    ? null
-                    : editor.Executable.Trim(),
-                Args: config.Acp?.Args,
+        AgentAcpConfig? acp = null;
+        if (editor.Transport == AgentTransport.Acp)
+        {
+            var (executable, args) = AgentAcpLaunch.Resolve(
+                editor.LaunchMode,
+                editor.Executable,
+                ParseArguments(editor.Arguments),
+                editor.Package);
+            acp = new AgentAcpConfig(
+                Executable: executable.Length == 0 ? null : executable,
+                Args: args,
+                Mode: editor.LaunchMode,
                 Environment: editor.Environment.ToEnvironment(),
-                SecretKeys: editor.Environment.SecretKeys())
-            : null;
+                SecretKeys: editor.Environment.SecretKeys());
+        }
         var savedFields = editor.CaptureFields();
         var savedEnvironment = editor.EnvironmentRows().ToArray();
         var configuration = new AgentConfig(
@@ -602,7 +668,7 @@
             Priority: 0,
             Transport: defaultInstance?.Transport,
             Acp: defaultInstance?.Acp is { } acp
-                ? new AgentAcpConfig(Executable: acp.Executable, Args: acp.Args)
+                ? new AgentAcpConfig(Executable: acp.Executable, Args: acp.Args, Mode: acp.Mode)
                 : null));
         if (!saved)
         {

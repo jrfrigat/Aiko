@@ -1098,8 +1098,32 @@
   <data name="AgentTransport" xml:space="preserve">
     <value>Транспорт</value>
   </data>
+  <data name="AgentAcpArguments" xml:space="preserve">
+    <value>Аргументы</value>
+  </data>
+  <data name="AgentAcpArgumentsHint" xml:space="preserve">
+    <value>По одному аргументу в строке.</value>
+  </data>
   <data name="AgentAcpExecutable" xml:space="preserve">
     <value>Исполняемый файл ACP</value>
+  </data>
+  <data name="AgentAcpLaunch" xml:space="preserve">
+    <value>Запуск</value>
+  </data>
+  <data name="AgentAcpLaunchCommand" xml:space="preserve">
+    <value>Команда</value>
+  </data>
+  <data name="AgentAcpLaunchNative" xml:space="preserve">
+    <value>Нативный</value>
+  </data>
+  <data name="AgentAcpLaunchNpx" xml:space="preserve">
+    <value>npx</value>
+  </data>
+  <data name="AgentAcpNativeExecutable" xml:space="preserve">
+    <value>Исполняемый файл нативного ACP</value>
+  </data>
+  <data name="AgentAcpPackage" xml:space="preserve">
+    <value>npm-пакет</value>
   </data>
   <data name="AgentConfigSource" xml:space="preserve">
     <value>Источник</value>

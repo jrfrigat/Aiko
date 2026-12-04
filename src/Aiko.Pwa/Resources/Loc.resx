@@ -1098,8 +1098,32 @@
   <data name="AgentTransport" xml:space="preserve">
     <value>Transport</value>
   </data>
+  <data name="AgentAcpArguments" xml:space="preserve">
+    <value>Arguments</value>
+  </data>
+  <data name="AgentAcpArgumentsHint" xml:space="preserve">
+    <value>One argument per line.</value>
+  </data>
   <data name="AgentAcpExecutable" xml:space="preserve">
     <value>ACP executable</value>
+  </data>
+  <data name="AgentAcpLaunch" xml:space="preserve">
+    <value>Launch</value>
+  </data>
+  <data name="AgentAcpLaunchCommand" xml:space="preserve">
+    <value>Command</value>
+  </data>
+  <data name="AgentAcpLaunchNative" xml:space="preserve">
+    <value>Native</value>
+  </data>
+  <data name="AgentAcpLaunchNpx" xml:space="preserve">
+    <value>npx</value>
+  </data>
+  <data name="AgentAcpNativeExecutable" xml:space="preserve">
+    <value>Native ACP executable</value>
+  </data>
+  <data name="AgentAcpPackage" xml:space="preserve">
+    <value>npm package</value>
   </data>
   <data name="AgentConfigSource" xml:space="preserve">
     <value>Source</value>
