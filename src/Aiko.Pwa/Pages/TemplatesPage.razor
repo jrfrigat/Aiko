@@ -281,8 +281,6 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        // The templates screen is installation-level: no project is open, so the board and the stream go.
-        await State.ClearProjectAsync();
         await LoadAsync();
     }
 

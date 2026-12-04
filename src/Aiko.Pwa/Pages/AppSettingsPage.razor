@@ -102,8 +102,6 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        // The application scope has no project, so the board and the live stream are released.
-        await State.ClearProjectAsync();
         _loading = true;
         try
         {
