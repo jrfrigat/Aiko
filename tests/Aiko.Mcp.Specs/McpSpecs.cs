@@ -761,6 +761,17 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
         Assert.Contains(putAway, historyIds);
         Assert.DoesNotContain(kept, historyIds);
 
+        // The id is matched as well, so "does this card exist" needs no full list either.
+        var searchedById = await client.CallToolAsync(
+            "aiko_list_cards",
+            new Dictionary<string, object?> { ["search"] = putAway, ["history"] = true },
+            cancellationToken: CancellationToken.None);
+        Assert.False(searchedById.IsError == true, FirstText(searchedById));
+        var foundById = JsonDocument.Parse(FirstText(searchedById)!).RootElement.EnumerateArray()
+            .Select(card => card.GetProperty("reference").GetProperty("cardId").GetString())
+            .ToArray();
+        Assert.Equal(putAway, Assert.Single(foundById));
+
         // A whole-card list without any narrowing is refused: the answer could be the whole project.
         var tooWide = await client.CallToolAsync(
             "aiko_list_cards",
