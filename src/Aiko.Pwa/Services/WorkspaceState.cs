@@ -168,6 +168,9 @@ internal sealed class WorkspaceState : IAsyncDisposable
     /// <summary>Bumped on every event whose data the card drawer re-reads: an execution change, a note or an artifact.</summary>
     public int ExecutionPulse { get; private set; }
 
+    /// <summary>Bumped on every release or release-plan change, so an open release screen re-reads its data.</summary>
+    public int ReleasePulse { get; private set; }
+
     /// <summary>Raised for every agent log line received over the project stream.</summary>
     public event Func<ExecutionLogLine, Task>? ExecutionLogReceived;
 
@@ -903,6 +906,11 @@ internal sealed class WorkspaceState : IAsyncDisposable
         }
 
         await LoadBoardAsync();
+        // A reconnect or a return to the tab can have missed events that never changed a card's revision:
+        // a note, an artifact, a release. The pulse makes the open card and release screen re-read them.
+        ExecutionPulse++;
+        ReleasePulse++;
+        await NotifyAsync();
     }
 
     /// <summary>
@@ -999,13 +1007,27 @@ internal sealed class WorkspaceState : IAsyncDisposable
                 break;
             case AikoEventTypes.ExecutionUpdated:
                 ExecutionPulse++;
+                // The stage badge on the board is read from the latest run's state, and a run that starts
+                // or finishes does not change the card's own document. Reloading here is what keeps the
+                // board's stage state from waiting for the next card edit.
+                ScheduleBoardReload();
                 await NotifyAsync();
                 break;
-            case AikoEventTypes.DiscussionUpdated:
             case AikoEventTypes.ArtifactsUpdated:
                 // A note or an artifact does not change the card's own revision, so only a pulse can tell
                 // an open card that there is something new to read.
                 ExecutionPulse++;
+                await NotifyAsync();
+                break;
+            case AikoEventTypes.DiscussionUpdated:
+                // A note does not change the card's own revision, so only a pulse can tell an open card
+                // that its feed has something new to read.
+                ExecutionPulse++;
+                await NotifyAsync();
+                break;
+            case AikoEventTypes.ReleasesUpdated:
+            case AikoEventTypes.ReleasePlanUpdated:
+                ReleasePulse++;
                 await NotifyAsync();
                 break;
             case AikoEventTypes.ExecutionLog:

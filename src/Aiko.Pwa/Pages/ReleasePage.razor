@@ -338,6 +338,9 @@
     /// </summary>
     private string? _loadedFor;
 
+    /// <summary>The pulse this page's data belongs to; a newer one means a release or a plan changed.</summary>
+    private int _releasePulse;
+
     /// <summary>
     /// Whether this screen is still waiting for its own answer about the project. The wait and the failure are
     /// different answers, and neither of them is "this project has no plans": that is said only about an answer
@@ -387,6 +390,8 @@
         // about a project the person was plainly looking at, because nothing had told it (TASK-336).
         await State.EnsureProjectAsync(Handle);
         await ReloadAsync();
+        // The data now on screen belongs to this pulse; a later event raises a newer one.
+        _releasePulse = State.ReleasePulse;
     }
 
     /// <summary>
@@ -564,10 +569,15 @@
         }
     }
 
-    private Task OnStateChanged()
+    private async Task OnStateChanged()
     {
+        if (_releasePulse != State.ReleasePulse)
+        {
+            _releasePulse = State.ReleasePulse;
+            await ReloadAsync();
+        }
+
         StateHasChanged();
-        return Task.CompletedTask;
     }
 
     public void Dispose() => State.Changed -= OnStateChanged;
