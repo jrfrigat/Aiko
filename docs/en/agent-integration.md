@@ -41,7 +41,7 @@ aiko-stdio --url http://127.0.0.1:<port>/mcp/projects/<handle>
   card - its reference, kind, title, workflow, stage and revision - because echoing the whole card back is what a
   session's budget goes on when a breakdown makes dozens of them; pass `fullCard=true` for the whole card, or read
   it any time with `aiko_get_card`. `aiko_list_cards` answers with the active cards and answers thin, which is
-  enough to find one; `search` matches an id or a title, `history` adds the archive for looking back, and
+  enough to find one; `search` matches an id or a title, `includeArchived` adds the archive for looking back, and
   `fullCards` asks for the whole documents - only for a small, filtered set, because the whole project's
   documents are not a list anybody reads by accident.
 - **Card artifacts** - `aiko_get_card_artifact`, `aiko_save_card_artifact`: the Markdown beside a card

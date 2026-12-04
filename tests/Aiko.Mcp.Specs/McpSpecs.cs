@@ -729,7 +729,7 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
 
         var withArchive = await client.CallToolAsync(
             "aiko_list_cards",
-            new Dictionary<string, object?> { ["history"] = true },
+            new Dictionary<string, object?> { ["includeArchived"] = true },
             cancellationToken: CancellationToken.None);
         Assert.False(withArchive.IsError == true, FirstText(withArchive));
         Assert.Contains(
@@ -749,10 +749,10 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
         Assert.Contains(kept, searchedIds);
         Assert.DoesNotContain(putAway, searchedIds);
 
-        // The archived card is reached only when history is asked for as well.
+        // The archived card is reached only when the archive is asked for as well.
         var searchedHistory = await client.CallToolAsync(
             "aiko_list_cards",
-            new Dictionary<string, object?> { ["search"] = "put away", ["history"] = true },
+            new Dictionary<string, object?> { ["search"] = "put away", ["includeArchived"] = true },
             cancellationToken: CancellationToken.None);
         Assert.False(searchedHistory.IsError == true, FirstText(searchedHistory));
         var historyIds = JsonDocument.Parse(FirstText(searchedHistory)!).RootElement.EnumerateArray()
@@ -764,7 +764,7 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
         // The id is matched as well, so "does this card exist" needs no full list either.
         var searchedById = await client.CallToolAsync(
             "aiko_list_cards",
-            new Dictionary<string, object?> { ["search"] = putAway, ["history"] = true },
+            new Dictionary<string, object?> { ["search"] = putAway, ["includeArchived"] = true },
             cancellationToken: CancellationToken.None);
         Assert.False(searchedById.IsError == true, FirstText(searchedById));
         var foundById = JsonDocument.Parse(FirstText(searchedById)!).RootElement.EnumerateArray()

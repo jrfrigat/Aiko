@@ -607,7 +607,7 @@ internal static class AgentTemplates
         """
         Summarize the current work: list cards with aiko_list_cards and their executions to report
         what is in progress, what is waiting for the user and what is done. Use the thin list; do not pass
-        fullCards or history unless the question is about the archive or a small, filtered set, and read one
+        fullCards or includeArchived unless the question is about the archive or a small, filtered set, and read one
         card whole with aiko_get_card. If the state of the work is unclear, ask the user rather than guessing.
         """;
 
@@ -955,7 +955,7 @@ internal static class AgentTemplates
         before modifying files outside the card scopeFiles and
         record the actual changed files. Read card lists in their thin form (aiko_list_cards and
         aiko_list_board default to it); fullCards is for a small, filtered set of whole documents, and
-        history adds the archive - neither is for finding current work. A project can be linked to other
+        includeArchived adds the archive - neither is for finding current work. A project can be linked to other
         projects: aiko_list_links lists them
         with what each one is for, where its reference lives and when work belongs there. Before you reach for
         something a neighbour owns - a library, a component, a pattern - read the reference its entry names and
@@ -997,7 +997,7 @@ internal static class AgentTemplates
         returning to its parent, and still stops on a question to the user, a failure or a forbidden action.
         A project linked to this one is read with aiko_list_links: before you reach for something the neighbour
         owns, read the reference its entry names rather than inferring it from a package installed here.
-        Read card lists thin: fullCards is for a small, filtered set, and history adds the archive - neither
+        Read card lists thin: fullCards is for a small, filtered set, and includeArchived adds the archive - neither
         is for finding current work.
         Work that belongs to a neighbour is filed with aiko_create_card_in_project and started there with
         aiko_start_linked_stage.

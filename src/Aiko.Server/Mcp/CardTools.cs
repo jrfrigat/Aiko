@@ -44,7 +44,7 @@ internal sealed class CardTools(
         "Lists cards in the current project. By default only active cards are returned - the archive stays "
         + "out, which is what the board shows. The list is thin: enough to find a card and decide about it; "
         + "read one card whole with aiko_get_card. fullCards is for a small, filtered set of whole documents; "
-        + "history adds the archive and is for looking back, not for finding current work.")]
+        + "includeArchived adds the archive and is for looking back, not for finding current work.")]
     public async Task<string> ListCardsAsync(
         [Description("Optional card kind: story, task, or any type the project defines. Pass null for all.")]
         string? kind = null,
@@ -54,7 +54,7 @@ internal sealed class CardTools(
             "True to include the archived cards as well as the active ones. The default, false, lists only "
             + "active cards - the board a person sees. Use it rarely: it is for history and audits, not for "
             + "finding current work.")]
-        bool history = false,
+        bool includeArchived = false,
         [Description(
             "Optional text matched against a card's id or title, ignoring case. Use it to find one card without "
             + "listing the project.")]
@@ -80,7 +80,7 @@ internal sealed class CardTools(
         }
 
         var stored = await cards.ListAsync(projectId, cancellationToken);
-        var result = history ? stored : CardArchiving.OnBoard(stored);
+        var result = includeArchived ? stored : CardArchiving.OnBoard(stored);
         if (!string.IsNullOrEmpty(query))
         {
             result = result

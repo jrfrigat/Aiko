@@ -129,7 +129,7 @@ internal sealed class ProjectContextTools(
             lives, and a package installed here is not the same thing as its reference.
 
             aiko_list_cards and aiko_list_board answer thin by default. fullCards is rarely needed and only for a
-            small filtered set; history adds the archive; search finds one card.
+            small filtered set; includeArchived adds the archive; search finds one card.
 
             Before acting, check that the request and the approach are clear. If anything is unclear, or
             conflicts with the architecture, compatibility or the project's conventions, stop and ask the user
