@@ -5,6 +5,8 @@
                Value="@Entry.Key"
                ValueChanged="value => Entry.Key = value ?? string.Empty" />
     <AikoField Label="@Loc.Get("AgentEnvironmentValue")"
+               Type="@(IsSecret ? "password" : "text")"
+               Hint="@(IsSecret && Entry.Value == AgentConfig.SecretSentinel ? Loc.Get("AgentSecretStored") : null)"
                Value="@Entry.Value"
                ValueChanged="value => Entry.Value = value ?? string.Empty" />
     <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"

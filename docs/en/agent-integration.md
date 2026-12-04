@@ -455,9 +455,10 @@ means "inherit the lower one".
 
 ### Secrets and public variables
 
-Environment values are split into public variables and secrets. A secret is masked as `***` in API answers
-and in the settings screen; a public variable - a base URL, a model, an effort level - is returned and shown
-as stored. Secret keys are named in `secretKeys`; a configuration that states no list is classified by its
+Environment values are split into public variables and secrets. The API returns a saved secret as `***`.
+The editor hides secret values while you type. Keep the field unchanged to retain a saved value, or
+replace it to update the secret. Public variables, such as a base URL or model name, remain visible.
+Secret keys are named in `secretKeys`; a configuration that states no list is classified by its
 key names: a key containing `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL` or `AUTH`, or ending in `_KEY`, is a
 secret; everything else is a variable. The settings screen groups the rows into Variables and Secrets and lets
 a row move between them. The config file is the only place a real secret lives, and a `PUT` that sends `***`

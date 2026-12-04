@@ -1138,7 +1138,10 @@
     <value>Добавить переменную</value>
   </data>
   <data name="AgentEnvironmentHint" xml:space="preserve">
-    <value>Секретные значения скрыты как ***. Публичные переменные видны как сохранены; оставьте ***, чтобы сохранить секрет.</value>
+    <value>Секретные значения скрыты при вводе. Значения публичных переменных видны.</value>
+  </data>
+  <data name="AgentSecretStored" xml:space="preserve">
+    <value>Секрет сохранён. Оставьте поле как есть, чтобы сохранить значение, или введите новое.</value>
   </data>
   <data name="AgentEnvVariables" xml:space="preserve">
     <value>Переменные</value>

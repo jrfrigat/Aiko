@@ -122,6 +122,8 @@ public sealed class AgentInstanceUiSpecs
         Assert.Contains("SecretKeys", editor, StringComparison.Ordinal);
         Assert.Contains("AgentEnvMakeSecret", environmentRow, StringComparison.Ordinal);
         Assert.Contains("AgentEnvMakeVariable", environmentRow, StringComparison.Ordinal);
+        Assert.Contains("IsSecret ? \"password\" : \"text\"", environmentRow, StringComparison.Ordinal);
+        Assert.Contains("AgentConfig.SecretSentinel ? Loc.Get(\"AgentSecretStored\")", environmentRow, StringComparison.Ordinal);
         Assert.Contains("AgentEnvironmentHint", editor, StringComparison.Ordinal);
         Assert.Contains("AgentInstanceAdd", editor, StringComparison.Ordinal);
         Assert.Contains("AddInstanceAsync", editor, StringComparison.Ordinal);
