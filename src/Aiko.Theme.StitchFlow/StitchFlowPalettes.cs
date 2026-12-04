@@ -159,7 +159,9 @@ public static class StitchFlowPalettes
         // Measured, not chosen by eye: #757780 reads 4.20 against this scheme's surface, under the 4.5
         // a text tone owes, and it stood here because nothing measured it. The third tone must stay
         // fainter than OnSurfaceVariant above - which reads 8.83 - so it is darkened just far enough.
-        OnSurfaceVariant2 = "#6c6e77",
+        // It also clears 4.5 on the planes the small captions sit on: cards at surface-container-low
+        // (5.02) and the board column's head at surface-container-high (4.51).
+        OnSurfaceVariant2 = "#666870",
         // The ladder inverts with the scheme: the chrome plane is the brightest one here.
         SurfaceContainerLowest = "#ffffff",
         SurfaceContainer = "#eceef7",
@@ -590,7 +592,9 @@ public static class StitchFlowPalettes
         OnSurfaceVariant = "#414750",
         // The design's outline grey #717881 reads 4.26 on this surface, under the 4.5 a text tone owes;
         // the third tone is that grey darkened just far enough, and stays fainter than OnSurfaceVariant.
-        OnSurfaceVariant2 = "#6b7280",
+        // It also clears 4.5 on the planes the small captions sit on: cards at surface-container-low
+        // (5.06) and the board column's head at surface-container-high (4.55).
+        OnSurfaceVariant2 = "#626875",
         SurfaceContainerLowest = "#ffffff",
         SurfaceContainer = "#f0eded",
         SurfaceContainerLow = "#f6f3f2",

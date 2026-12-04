@@ -228,6 +228,9 @@ public sealed class ThemeSpecs
             "OnSurface/Surface",
             "OnSurfaceVariant/Surface",
             "OnSurfaceVariant2/Surface",
+            // The quiet captions sit on cards and on the board column's head, not only on the page.
+            "OnSurfaceVariant2/SurfaceContainerLow",
+            "OnSurfaceVariant2/SurfaceContainerHigh",
             "OnBackground/Background",
             "InverseOnSurface/InverseSurface",
         ];
@@ -270,6 +273,16 @@ public sealed class ThemeSpecs
                 AssertReadable(palette.Id, schemeName, scheme, "OnSurfaceVariant/SurfaceContainerLowest", 4.5);
             }
         }
+    }
+
+    [Fact]
+    public void Inactive_tabs_are_painted_with_a_text_role()
+    {
+        // The inactive label is small text on the tab strip (surface-container-lowest), not a border.
+        // The outline role measured 4.46-4.48 there in the light palettes; the muted text role keeps
+        // the label quiet and clears the 4.5 floor, which the contrast check above measures too.
+        Assert.Equal("var(--flare-color-on-surface-variant)", Theme.Design.Tabs.InactiveColor);
+        Assert.Equal("var(--flare-color-surface-container-lowest)", Theme.Design.Tabs.OutlinedStripBg);
     }
 
     [Fact]

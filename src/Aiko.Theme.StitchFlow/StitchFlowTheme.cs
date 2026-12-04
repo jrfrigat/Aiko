@@ -519,7 +519,10 @@ public static class StitchFlowTheme
             SecondaryIndicatorThickness = "2px",
             ActiveColor = "var(--flare-color-primary)",
             SecondaryActiveColor = "var(--flare-color-primary)",
-            InactiveColor = "var(--flare-color-outline)",
+            // Inactive labels are small text on the tab strip, not a border: the outline role measured
+            // 4.46-4.48 on the light strip, under the 4.5 a text tone owes. The muted text role keeps
+            // them quiet and clears the floor in both schemes.
+            InactiveColor = "var(--flare-color-on-surface-variant)",
             InactiveHoverColor = "var(--flare-tabs-inactive-color)",
             DividerColor = "color-mix(in srgb, var(--flare-color-outline-variant) 30%, transparent)",
             SelectedBg = "var(--flare-color-surface-container-high)",
