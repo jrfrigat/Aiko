@@ -185,11 +185,29 @@ public sealed class AgentConfigService(
                 "Only the command queue can serve as a fallback transport.");
         }
 
-        if (config.Transport == AgentTransport.Acp &&
-            string.IsNullOrWhiteSpace(config.Acp?.Executable))
+        if (config.Transport == AgentTransport.Acp)
         {
-            throw new InvalidOperationException(
-                $"Agent '{config.Id}' uses ACP but states no executable.");
+            if (config.Acp is null)
+            {
+                throw new InvalidOperationException(
+                    $"Agent '{config.Id}' uses ACP but states no ACP settings.");
+            }
+
+            var mode = AgentAcpLaunch.ModeOf(config.Acp);
+            if (mode == AgentAcpLaunchMode.Native)
+            {
+                if (!AgentAcpLaunch.IsClaudeCodeAdapter(config.AdapterId ?? config.Id))
+                {
+                    throw new InvalidOperationException(
+                        $"Agent '{config.Id}' asks for the native launch, which only the Claude Code " +
+                        "adapter supports.");
+                }
+            }
+            else if (string.IsNullOrWhiteSpace(config.Acp.Executable))
+            {
+                throw new InvalidOperationException(
+                    $"Agent '{config.Id}' uses ACP but states no executable.");
+            }
         }
 
         if (config.Transport == AgentTransport.Sdk &&

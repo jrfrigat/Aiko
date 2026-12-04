@@ -625,6 +625,61 @@ public class AgentConfigSpecs
         });
     }
 
+    [Fact]
+    public async Task A_native_claude_instance_saves_without_an_executable()
+    {
+        await WithStoreAsync(async (service, store, _) =>
+        {
+            await service.SaveUserAsync(
+                new AgentConfig(
+                    Id: "claude-native",
+                    AdapterId: "claude-code",
+                    Transport: AgentTransport.Acp,
+                    Acp: new AgentAcpConfig(Mode: AgentAcpLaunchMode.Native)),
+                CancellationToken.None);
+
+            var stored = await store.ReadUserAsync("claude-native", CancellationToken.None);
+            Assert.Null(stored!.Acp!.Executable);
+
+            var effective = await service.GetEffectiveAsync(
+                null,
+                "claude-native",
+                CancellationToken.None);
+
+            Assert.True(effective.CanLaunch);
+            Assert.Equal(AgentAcpLaunchMode.Native, AgentAcpLaunch.ModeOf(effective.Acp));
+        });
+    }
+
+    [Fact]
+    public async Task The_native_launch_is_refused_for_another_adapter()
+    {
+        await WithStoreAsync((service, _, _) =>
+        {
+            var effective = new EffectiveAgentConfig(
+                Id: "codex-native",
+                Enabled: true,
+                Transport: AgentTransport.Acp,
+                Fallback: AgentTransport.Command,
+                Priority: 0,
+                Capabilities: AgentCapabilityProfile.Default,
+                Acp: new AgentAcpConfig(Mode: AgentAcpLaunchMode.Native),
+                Sdk: null,
+                CommandClaim: true,
+                SupportedTransports: [AgentTransport.Command, AgentTransport.Acp],
+                Sources: new Dictionary<string, AgentConfigSource>(),
+                AdapterId: "codex");
+
+            var refusal = Assert.Throws<InvalidOperationException>(
+                () => service.Validate(effective));
+            Assert.Contains(
+                "only the Claude Code adapter",
+                refusal.Message,
+                StringComparison.Ordinal);
+            return Task.CompletedTask;
+        });
+    }
+
     private static async Task WithStoreAsync(
         Func<AgentConfigService, InspectableStore, RegisteredProject, Task> action)
     {
