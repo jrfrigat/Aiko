@@ -14,5 +14,9 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
     <UseLocalFlare Condition="'$(UseLocalFlare)' == '' and '$(SolutionName)' == 'Aiko.Local'">true</UseLocalFlare>
     <FlareRoot Condition="'$(FlareRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../Flare'))</FlareRoot>
+    <!-- A local Capastrum checkout replaces the released ACP package when Aiko.Local is built, so a change to
+         the transport is exercised through the application rather than against a package. -->
+    <UseLocalCapastrum Condition="'$(UseLocalCapastrum)' == '' and '$(SolutionName)' == 'Aiko.Local'">true</UseLocalCapastrum>
+    <CapastrumRoot Condition="'$(CapastrumRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../Capastrum'))</CapastrumRoot>
   </PropertyGroup>
 </Project>
