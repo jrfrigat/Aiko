@@ -705,7 +705,7 @@ html.flare-mode-dark .splash-mark i {
    into one when the page is too narrow for two charts to stay legible. */
 .aiko-panels--split {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
     gap: 0.75rem;
     align-items: start;
 }
@@ -1073,6 +1073,14 @@ html.flare-mode-dark .splash-mark i {
     }
 }
 
+/* A panel header pairs its title with a tag or an action opposite it. On a phone that pair does not fit
+   one line, and the opposite element takes its own line instead of pushing the panel past the screen. */
+@media (max-width: 30rem) {
+    .aiko-panel .flare-stack--row.flare-stack--justify-space-between {
+        flex-wrap: wrap;
+    }
+}
+
 /* The card's files: the tree on the left and the selected file beside it. On a narrow screen the tree
    stacks above the editor, and the tree keeps its own scroll so a long folder list never pushes the
    file out of reach. */
@@ -1272,6 +1280,13 @@ html.flare-mode-dark .splash-mark i {
     .aiko-form-row {
         grid-template-columns: minmax(0, 1fr);
     }
+
+    /* The settings page's two columns: a 5/12 panel leaves the tile rows too narrow for their own
+       buttons and tags on a phone, so the panels take the whole page instead. */
+    .aiko-settings__narrow,
+    .aiko-settings__wide {
+        grid-column: 1 / -1;
+    }
 }
 
 /* The dashboard's metric cards: five tiles that fit one row on a wide screen and wrap below it. */
@@ -1291,7 +1306,10 @@ html.flare-mode-dark .splash-mark i {
    inside its cells, and the columns are a fixed six, so CSS grid carries the layout instead. */
 .aiko-table {
     border-radius: var(--flare-shape-large);
-    overflow: hidden;
+    /* The row grid has its own minimum width, so on a phone the table scrolls sideways inside its own
+       frame: the actions stay reachable instead of being clipped by the rounded panel. */
+    overflow-x: auto;
+    overflow-y: hidden;
 }
 
 .aiko-table__head,

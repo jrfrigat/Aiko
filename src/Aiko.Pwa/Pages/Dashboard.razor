@@ -94,7 +94,7 @@
     <FlareDivider />
 
     <FlareStack Gap="FlareSpacing.Small">
-        <FlareStack Row="true" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.XSmall">
+        <FlareStack Row="true" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.XSmall" Wrap="true">
             <FlareText Element="h3" Typo="TypographyScale.TitleSmall">
                 @Loc.Get("ProjectsRegistered")
                 <FlareText Element="span" Mono="true" Color="FlareColor.OnSurfaceVariant2">@DisplayFormat.Number(State.Projects.Count)</FlareText>
@@ -293,7 +293,7 @@
             @* The registered workspaces as the design's table: one row per project, with the numbers the
                workshop reads it by and the two actions a project has here. The unregistering row turns
                into its own confirmation, because a project's board is a lot to lose by a mis-click. *@
-            <div class="aiko-table">
+            <div class="aiko-table" tabindex="0" role="region" aria-label="@Loc.Get("ProjectsRegistered")">
                 <div class="aiko-table__head">
                     <span>@Loc.Get("TableProject")</span>
                     <span>@Loc.Get("ProjectPath")</span>

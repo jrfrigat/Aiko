@@ -58,7 +58,7 @@ else
                     @Loc.Get("ProjectOverviewHint")
                 </FlareText>
             </FlareStack>
-            <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall">
+            <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XSmall" Wrap="true">
                 @* The index is a projection of the files the project owns, so rebuilding it is the one
                    action this screen owns: it re-reads .aiko and answers with what it found. *@
                 <FlareButton Variant="ButtonVariant.Tonal"
