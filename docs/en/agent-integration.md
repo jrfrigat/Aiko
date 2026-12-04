@@ -318,7 +318,7 @@ over is therefore the same address the UI links to itself, not a second form of 
 | Work every unfinished card of the board | `/aiko-run-all` | `aiko_list_board`, then the run tools per card | Board - *Work the board*: places the request and shows what became of it |
 | Conduct a release of a version | `/aiko-release [scheme-id]` - the procedure names no order of its own: it reads the scheme that id names out of the project context and works its steps, and naming none is a question rather than a default | `aiko_list_releases`, `aiko_record_release` | Release screen - *Release*: the history, and a button that opens a dialog naming the policy and the agent before it places the command; a page per release lists the tasks that went into it; project settings - *Release schemes*: the orders this project holds |
 | Show the access token | `/aiko-token` | `aiko_token` | — (`aiko token show`) |
-| Manage agent integrations | `/aiko-agents` | — (`aiko agent list` / `install` / `uninstall`) | Dashboard - the *Agents* card: detection and Connect / Disconnect; project settings - configured instances, transport and environment |
+| Manage agent integrations | `/aiko-agents` | — (`aiko agent list` / `install` / `uninstall`) | `/agents` - discovery, bridges and global instances, with transport and environment; `/p/{id}/agents` - effective instances, project overrides and *Return to global setting* |
 
 An agent is detected by every signal it leaves behind, not only by an executable: a CLI is found on `PATH`,
 while a desktop app or an IDE extension - which has nothing on `PATH` at all - is found by its own data
@@ -487,6 +487,25 @@ Current limits: permission decisions confine work to the workspace root - the ca
 parsed exactly; the agent settings screen edits the display name, the transport, the ACP executable and the
 environment, while ACP arguments, timeouts and SDK settings stay read-only; Aiko does not push and never
 commits on its own; a command-only agent is never started by Aiko and stays in the queue.
+
+### Agent screens
+
+The UI edits the configuration at two scopes, and the REST API has the same split:
+
+- `/agents` is the installation's screen: the discovered adapters and their MCP bridges, the global
+  (user-level) instances from `%LOCALAPPDATA%\Aiko\agents\`, and the forms that add, edit or remove one.
+  Removing the user layer of a default instance returns it to the adapter's own defaults; removing a named
+  instance deletes it. The installation launch mode stays on the daemon screen (`/daemon`).
+- `/p/{id}/agents` is the project's screen: the effective instances - adapter defaults, installation
+  instances and project overrides - each value marked with the layer it came from. Saving an instance with
+  the same id writes `.aiko/agents/<id>.json` and overrides the installation layer; *Return to global
+  setting* deletes that project layer with `DELETE /api/v1/projects/{id}/agent-configs/{id}`, so the
+  installation or adapter configuration applies again. The user layer has its own
+  `DELETE /api/v1/agent-configs/{id}`.
+
+The project settings screen links to `/p/{id}/agents` instead of carrying a second editor. The project and
+stage launch modes stay in project settings and the workflow editor, where they can inherit the
+installation level.
 
 ### Launching a stage
 

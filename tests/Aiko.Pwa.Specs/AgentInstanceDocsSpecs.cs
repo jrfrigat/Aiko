@@ -19,7 +19,10 @@ public sealed class AgentInstanceDocsSpecs
             "\"environment\"",
             "***",
             "agentInstanceId",
-            "history"
+            "history",
+            "/agents",
+            "/p/{id}/agents",
+            "Return to global"
         })]
     [InlineData(
         "docs/ru/agent-integration.md",
@@ -30,7 +33,10 @@ public sealed class AgentInstanceDocsSpecs
             "environment",
             "***",
             "agentInstanceId",
-            "историю"
+            "историю",
+            "/agents",
+            "/p/{id}/agents",
+            "Вернуть глобальную"
         })]
     public void The_agent_documentation_describes_instances_and_secrets(
         string path,

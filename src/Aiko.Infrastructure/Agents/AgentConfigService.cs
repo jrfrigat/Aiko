@@ -158,6 +158,17 @@ public sealed class AgentConfigService(
     }
 
     /// <inheritdoc />
+    public ValueTask<bool> DeleteUserAsync(string instanceId, CancellationToken cancellationToken) =>
+        store.DeleteUserAsync(instanceId, cancellationToken);
+
+    /// <inheritdoc />
+    public ValueTask<bool> DeleteProjectAsync(
+        string projectId,
+        string instanceId,
+        CancellationToken cancellationToken) =>
+        store.DeleteProjectAsync(projectId, instanceId, cancellationToken);
+
+    /// <inheritdoc />
     public void Validate(EffectiveAgentConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);

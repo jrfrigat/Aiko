@@ -71,6 +71,86 @@ public class AgentConfigSpecs
     }
 
     [Fact]
+    public async Task Deleting_the_project_layer_returns_to_the_user_layer()
+    {
+        await WithStoreAsync(async (service, _, project) =>
+        {
+            await service.SaveUserAsync(
+                new AgentConfig(Id: "claude-code", Priority: 5, DisplayName: "User layer"),
+                CancellationToken.None);
+            await service.SaveProjectAsync(
+                project.Id,
+                new AgentConfig(Id: "claude-code", Priority: 9, DisplayName: "Project layer"),
+                CancellationToken.None);
+
+            var overridden = await service.GetEffectiveAsync(
+                project.Id,
+                "claude-code",
+                CancellationToken.None);
+            Assert.Equal(9, overridden.Priority);
+            Assert.Equal(AgentConfigSource.Project, overridden.Sources["priority"]);
+
+            Assert.True(await service.DeleteProjectAsync(
+                project.Id,
+                "claude-code",
+                CancellationToken.None));
+
+            var inherited = await service.GetEffectiveAsync(
+                project.Id,
+                "claude-code",
+                CancellationToken.None);
+            Assert.Equal(5, inherited.Priority);
+            Assert.Equal("User layer", inherited.DisplayName);
+            Assert.Equal(AgentConfigSource.User, inherited.Sources["priority"]);
+            Assert.False(await service.DeleteProjectAsync(
+                project.Id,
+                "claude-code",
+                CancellationToken.None));
+        });
+    }
+
+    [Fact]
+    public async Task Deleting_the_user_layer_returns_to_the_adapter_default()
+    {
+        await WithStoreAsync(async (service, _, _) =>
+        {
+            await service.SaveUserAsync(
+                new AgentConfig(Id: "claude-code", Transport: AgentTransport.Command, Priority: 5),
+                CancellationToken.None);
+
+            Assert.True(await service.DeleteUserAsync("claude-code", CancellationToken.None));
+
+            var config = await service.GetEffectiveAsync(null, "claude-code", CancellationToken.None);
+            Assert.Equal(AgentTransport.Acp, config.Transport);
+            Assert.Equal(0, config.Priority);
+            Assert.Equal(AgentConfigSource.Default, config.Sources["transport"]);
+            Assert.Equal(AgentConfigSource.Default, config.Sources["priority"]);
+            Assert.False(await service.DeleteUserAsync("claude-code", CancellationToken.None));
+        });
+    }
+
+    [Fact]
+    public async Task Deleting_a_named_instance_removes_it_from_the_list()
+    {
+        await WithStoreAsync(async (service, _, _) =>
+        {
+            await service.SaveUserAsync(
+                new AgentConfig(Id: "claude-code-deepseek", AdapterId: "claude-code"),
+                CancellationToken.None);
+            Assert.Contains(
+                await service.ListEffectiveAsync(null, CancellationToken.None),
+                config => config.Id == "claude-code-deepseek");
+
+            Assert.True(await service.DeleteUserAsync(
+                "claude-code-deepseek",
+                CancellationToken.None));
+            Assert.DoesNotContain(
+                await service.ListEffectiveAsync(null, CancellationToken.None),
+                config => config.Id == "claude-code-deepseek");
+        });
+    }
+
+    [Fact]
     public async Task An_unsupported_transport_is_refused()
     {
         await WithStoreAsync(async (service, _, _) =>
@@ -413,6 +493,17 @@ public class AgentConfigSpecs
             AgentConfig config,
             CancellationToken cancellationToken) =>
             inner.SaveProjectAsync(projectId, config, cancellationToken);
+
+        public ValueTask<bool> DeleteUserAsync(
+            string instanceId,
+            CancellationToken cancellationToken) =>
+            inner.DeleteUserAsync(instanceId, cancellationToken);
+
+        public ValueTask<bool> DeleteProjectAsync(
+            string projectId,
+            string instanceId,
+            CancellationToken cancellationToken) =>
+            inner.DeleteProjectAsync(projectId, instanceId, cancellationToken);
 
         public ValueTask<IReadOnlyList<string>> ListUserAsync(CancellationToken cancellationToken) =>
             inner.ListUserAsync(cancellationToken);

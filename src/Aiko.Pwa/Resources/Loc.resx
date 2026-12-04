@@ -1152,6 +1152,72 @@
   <data name="AgentInstanceNameRequired" xml:space="preserve">
     <value>An instance needs a name.</value>
   </data>
+  <data name="AgentInstancesTitle" xml:space="preserve">
+    <value>Instances</value>
+  </data>
+  <data name="AgentsInstallationTitle" xml:space="preserve">
+    <value>Installation agents</value>
+  </data>
+  <data name="AgentsInstallationHint" xml:space="preserve">
+    <value>Agents found on this machine, their MCP bridges and the global instances Aiko can launch. Projects inherit these unless they state their own.</value>
+  </data>
+  <data name="AgentsLaunchModeLink" xml:space="preserve">
+    <value>Launch mode and daemon settings</value>
+  </data>
+  <data name="AgentsGlobalTitle" xml:space="preserve">
+    <value>Global instances</value>
+  </data>
+  <data name="AgentsGlobalHint" xml:space="preserve">
+    <value>A project inherits these unless it configures the same instance id itself.</value>
+  </data>
+  <data name="AgentsOpen" xml:space="preserve">
+    <value>Open agents</value>
+  </data>
+  <data name="AgentBridgesMovedHint" xml:space="preserve">
+    <value>Bridges and global agent instances are on the Agents screen.</value>
+  </data>
+  <data name="ProjectAgentsTitle" xml:space="preserve">
+    <value>Project agents</value>
+  </data>
+  <data name="ProjectAgentsNav" xml:space="preserve">
+    <value>Agents</value>
+  </data>
+  <data name="ProjectAgentsHint" xml:space="preserve">
+    <value>Effective instances for this project: adapter defaults, installation instances and project overrides.</value>
+  </data>
+  <data name="ProjectAgentsInstancesHint" xml:space="preserve">
+    <value>A project instance with the same id overrides the installation one. Return it to global to inherit again.</value>
+  </data>
+  <data name="AgentSourceAdapter" xml:space="preserve">
+    <value>adapter</value>
+  </data>
+  <data name="AgentSourceUser" xml:space="preserve">
+    <value>installation</value>
+  </data>
+  <data name="AgentSourceProject" xml:space="preserve">
+    <value>project</value>
+  </data>
+  <data name="AgentResetToGlobal" xml:space="preserve">
+    <value>Return to global setting</value>
+  </data>
+  <data name="AgentResetToAdapter" xml:space="preserve">
+    <value>Reset to adapter default</value>
+  </data>
+  <data name="AgentDeleteInstance" xml:space="preserve">
+    <value>Delete instance</value>
+  </data>
+  <data name="AgentDeleteConfirm" xml:space="preserve">
+    <value>Remove this layer? Its environment values, including secrets, will be deleted.</value>
+  </data>
+  <data name="AgentResetDone" xml:space="preserve">
+    <value>The layer was removed; the setting now inherits.</value>
+  </data>
+  <data name="AgentResetFailed" xml:space="preserve">
+    <value>Could not remove the setting.</value>
+  </data>
+  <data name="AgentSaveFailed" xml:space="preserve">
+    <value>Could not save the agent settings.</value>
+  </data>
   <data name="AgentPartiallyConnected" xml:space="preserve">
     <value>partly connected ({0}/{1})</value>
   </data>

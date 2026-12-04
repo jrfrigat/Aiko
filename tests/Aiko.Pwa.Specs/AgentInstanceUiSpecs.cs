@@ -44,18 +44,46 @@ public sealed class AgentInstanceUiSpecs
     }
 
     [Fact]
-    public void The_settings_page_edits_instances_and_their_environment()
+    public void The_agents_screens_edit_instances_and_their_environment()
     {
-        var text = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(), "src", "Aiko.Pwa", "Pages", "ProjectSettingsPage.razor"));
+        var root = FindRepositoryRoot();
+        var editor = File.ReadAllText(Path.Combine(
+            root, "src", "Aiko.Pwa", "Pages", "AgentInstances.razor"));
+        var installation = File.ReadAllText(Path.Combine(
+            root, "src", "Aiko.Pwa", "Pages", "AgentsPage.razor"));
+        var project = File.ReadAllText(Path.Combine(
+            root, "src", "Aiko.Pwa", "Pages", "ProjectAgentsPage.razor"));
 
-        Assert.Contains("State.AgentConfigs", text, StringComparison.Ordinal);
-        Assert.Contains("DisplayName", text, StringComparison.Ordinal);
-        Assert.Contains("AgentEnvironmentEditor.Load", text, StringComparison.Ordinal);
-        Assert.Contains("AgentEnvironmentHint", text, StringComparison.Ordinal);
-        Assert.Contains("AgentInstanceAdd", text, StringComparison.Ordinal);
-        Assert.Contains("AddInstanceAsync", text, StringComparison.Ordinal);
-        Assert.Contains("SaveAgentConfigAsync", text, StringComparison.Ordinal);
+        // The shared editor is the only place the form lives: it edits display name, priority, the
+        // transport, the ACP executable and the environment, and it adds another instance of an adapter.
+        Assert.Contains("AgentEnvironmentEditor.Load", editor, StringComparison.Ordinal);
+        Assert.Contains("AgentEnvironmentHint", editor, StringComparison.Ordinal);
+        Assert.Contains("AgentInstanceAdd", editor, StringComparison.Ordinal);
+        Assert.Contains("AddInstanceAsync", editor, StringComparison.Ordinal);
+        Assert.Contains("AgentSourceProject", editor, StringComparison.Ordinal);
+        Assert.Contains("AgentResetToGlobal", editor, StringComparison.Ordinal);
+        Assert.Contains("AgentResetToAdapter", editor, StringComparison.Ordinal);
+
+        // The installation screen owns the global list; the project screen owns the effective list and
+        // passes the project's own save and delete delegates.
+        Assert.Contains("@page \"/agents\"", installation, StringComparison.Ordinal);
+        Assert.Contains("State.UserAgentConfigs", installation, StringComparison.Ordinal);
+        Assert.Contains("<AgentBridges", installation, StringComparison.Ordinal);
+        Assert.Contains("@page \"/p/{ProjectId}/agents\"", project, StringComparison.Ordinal);
+        Assert.Contains("State.AgentConfigs", project, StringComparison.Ordinal);
+        Assert.Contains("DeleteProjectAgentConfigAsync", project, StringComparison.Ordinal);
+
+        // Settings points at the project screen instead of carrying the second editor.
+        var settings = File.ReadAllText(Path.Combine(
+            root, "src", "Aiko.Pwa", "Pages", "ProjectSettingsPage.razor"));
+        Assert.Contains("AgentsHref(board.Project.Handle)", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("AgentEnvironmentEditor.Load", settings, StringComparison.Ordinal);
+        Assert.DoesNotContain("AddInstanceAsync", settings, StringComparison.Ordinal);
+
+        // Both screens are reachable from the rail.
+        var rail = File.ReadAllText(Path.Combine(root, "src", "Aiko.Pwa", "Layout", "MainLayout.razor"));
+        Assert.Contains("Href=\"/agents\"", rail, StringComparison.Ordinal);
+        Assert.Contains("SectionHref(open.Handle, \"agents\")", rail, StringComparison.Ordinal);
     }
 
     [Fact]

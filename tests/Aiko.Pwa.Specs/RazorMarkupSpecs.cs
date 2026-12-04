@@ -428,8 +428,8 @@ public sealed class RazorMarkupSpecs
             Path.Combine(root, "src", "Aiko.Pwa", "Pages", "WorkflowInspector.razor"));
         var daemon = File.ReadAllText(
             Path.Combine(root, "src", "Aiko.Pwa", "Pages", "DaemonPage.razor"));
-        var projectSettings = File.ReadAllText(
-            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "ProjectSettingsPage.razor"));
+        var agentInstances = File.ReadAllText(
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "AgentInstances.razor"));
 
         Assert.Contains("_launchMode", settings, StringComparison.Ordinal);
         Assert.Contains("new LaunchSettings(launchMode)", settings, StringComparison.Ordinal);
@@ -439,8 +439,8 @@ public sealed class RazorMarkupSpecs
         Assert.Contains("ParseLaunchMode", workflow, StringComparison.Ordinal);
         Assert.Contains("api/v1/settings/user", daemon, StringComparison.Ordinal);
         Assert.Contains("SaveUserLaunchModeAsync", daemon, StringComparison.Ordinal);
-        Assert.Contains("AgentEnabled", projectSettings, StringComparison.Ordinal);
-        Assert.Contains("AgentPriority", projectSettings, StringComparison.Ordinal);
+        Assert.Contains("AgentEnabled", agentInstances, StringComparison.Ordinal);
+        Assert.Contains("AgentPriority", agentInstances, StringComparison.Ordinal);
 
         foreach (var resource in new[] { "Loc.resx", "Loc.ru.resx" })
         {
@@ -504,7 +504,7 @@ public sealed class RazorMarkupSpecs
     {
         var root = FindRepositoryRoot();
         var page = File.ReadAllText(
-            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "DaemonPage.razor"));
+            Path.Combine(root, "src", "Aiko.Pwa", "Pages", "AgentBridges.razor"));
 
         // An agent configuration that points at an old port is the doctor's finding, and this screen shows
         // the doctor's own list: it asks the diagnostics endpoint and filters by the shared area constant

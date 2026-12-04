@@ -223,6 +223,11 @@
                     <FlareNavLink Href="/daemon">
                         <ChildContent>@Loc.Get("DaemonMcpBridges")</ChildContent>
                     </FlareNavLink>
+                    @* The installation's agents: the bridges Aiko writes and the global instances a project
+                       inherits when it states nothing of its own. *@
+                    <FlareNavLink Href="/agents">
+                        <ChildContent>@Loc.Get("Agents")</ChildContent>
+                    </FlareNavLink>
                     @* How the interface is set up for the person reading it: language, and soon mode and
                        palette. It sits with the daemon because it describes the installation rather than
                        the open project - the choice belongs to the browser, not to a card or a board. *@
@@ -265,6 +270,12 @@
                             <BadgeContent>
                                 <span class="aiko-tag">@DisplayFormat.Number(BoardMetrics.BacklogCount(State.Board))</span>
                             </BadgeContent>
+                        </FlareNavLink>
+                        @* The project's agents: effective instances and the project's own overrides. It sits
+                           beside settings because it is configuration, but it has its own screen because
+                           the editor is more than a settings row. *@
+                        <FlareNavLink Href="@SectionHref(open.Handle, "agents")">
+                            <ChildContent>@Loc.Get("ProjectAgentsNav")</ChildContent>
                         </FlareNavLink>
                         @* A card type is not a destination: the board filters by type in place, and the
                            address stays the board's own, so this group lists screens rather than slices of

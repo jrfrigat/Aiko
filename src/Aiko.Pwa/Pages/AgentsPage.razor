@@ -1,0 +1,64 @@
+@page "/agents"
+@inject WorkspaceState State
+@implements IAsyncDisposable
+
+@* The installation's agents: what Aiko can connect to, the bridges it has written, and the global
+   instances it may launch. Project screens show their own effective view; this one is the base every
+   project inherits when it states nothing. *@
+<PageTitle>@Loc.Get("Agents")</PageTitle>
+<FlareText Element="h1" Class="aiko-visually-hidden" Typo="TypographyScale.HeadlineSmall">@Loc.Get("Agents")</FlareText>
+
+<FlareStack Gap="FlareSpacing.Medium">
+    <FlarePaper Elevation="0" Padding="FlareSpacing.Large" Square="true" Class="aiko-panel">
+        <FlareStack Gap="FlareSpacing.Small">
+            <FlareText Element="h2" Typo="TypographyScale.TitleMedium">@Loc.Get("AgentsInstallationTitle")</FlareText>
+            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                @Loc.Get("AgentsInstallationHint")
+            </FlareText>
+            <FlareNavLink Href="/daemon">
+                <ChildContent>@Loc.Get("AgentsLaunchModeLink")</ChildContent>
+            </FlareNavLink>
+        </FlareStack>
+    </FlarePaper>
+
+    @if (_loading)
+    {
+        <AikoSkeletonRegion>
+            <FlareStack Gap="FlareSpacing.Medium">
+                <AikoSkeletonPanel Lines="5" Height="var(--aiko-skeleton-panel-size)" />
+                <AikoSkeletonPanel Lines="7" Height="var(--aiko-skeleton-fold-size)" />
+            </FlareStack>
+        </AikoSkeletonRegion>
+    }
+    else
+    {
+        <AgentBridges />
+        <AgentInstances Configs="State.UserAgentConfigs"
+                        Adapters="State.Agents"
+                        Save="State.SaveUserAgentConfigAsync"
+                        Remove="State.DeleteUserAgentConfigAsync"
+                        Reload="State.LoadUserAgentConfigsAsync"
+                        Title="@Loc.Get("AgentsGlobalTitle")"
+                        Hint="@Loc.Get("AgentsGlobalHint")" />
+    }
+</FlareStack>
+
+@code {
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnStateChanged;
+        await State.EnsureInitializedAsync();
+        await State.LoadUserAgentConfigsAsync();
+        _loading = false;
+    }
+
+    private Task OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public ValueTask DisposeAsync()
+    {
+        State.Changed -= OnStateChanged;
+        return ValueTask.CompletedTask;
+    }
+}

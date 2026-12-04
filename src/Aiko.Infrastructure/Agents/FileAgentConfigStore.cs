@@ -67,6 +67,23 @@ public sealed class FileAgentConfigStore(
     }
 
     /// <inheritdoc />
+    public ValueTask<bool> DeleteUserAsync(string instanceId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ValueTask.FromResult(Delete(Path.Combine(userDirectory, $"{ValidateId(instanceId)}.json")));
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> DeleteProjectAsync(
+        string projectId,
+        string instanceId,
+        CancellationToken cancellationToken)
+    {
+        var directory = await ProjectDirectoryAsync(projectId, cancellationToken);
+        return Delete(Path.Combine(directory, $"{ValidateId(instanceId)}.json"));
+    }
+
+    /// <inheritdoc />
     public ValueTask<IReadOnlyList<string>> ListUserAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -141,6 +158,17 @@ public sealed class FileAgentConfigStore(
                 File.Delete(temporaryPath);
             }
         }
+    }
+
+    private static bool Delete(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        File.Delete(path);
+        return true;
     }
 
     private static IReadOnlyList<string> List(string directory) =>

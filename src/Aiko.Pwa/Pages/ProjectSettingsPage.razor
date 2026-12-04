@@ -36,125 +36,17 @@ else
            of stages reads fine beside the scoring tables rather than above them. *@
         <SettingsEditor ProjectId="@board.Project.Id">
             <ExtraNarrowContent>
-                @* Which agents this project has been connected to. The dashboard's Agents card answers the
-                   machine-wide question - installed, and connected for the user - while this list answers the
-                   project's, and the two differ for a project nobody has connected an agent to yet. *@
+                @* The agents themselves have a screen of their own: settings keeps the project's
+                   configuration and points at the editor instead of carrying a second copy of it. *@
                 <FlarePaper Elevation="0" Padding="FlareSpacing.Large" Square="true" Class="aiko-panel">
                     <FlareStack Gap="FlareSpacing.Small">
                         <FlareText Element="h3" Typo="TypographyScale.TitleSmall">@Loc.Get("Agents")</FlareText>
-                        @foreach (var connection in State.ProjectConnections)
-                        {
-                            var item = connection;
-                            <FlareStack Row="true" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.Small">
-                                <FlareText Element="span" Typo="TypographyScale.LabelSmall">@item.DisplayName</FlareText>
-                                <FlareText Element="span" Typo="TypographyScale.LabelSmall"
-                                           Color="@(item.Connected ? FlareColor.Success : FlareColor.OnSurfaceVariant2)">
-                                    @(item.Connected ? Loc.Get("AgentConnected") : Loc.Get("AgentNotConnected"))
-                                </FlareText>
-                            </FlareStack>
-                        }
-                        @foreach (var agentConfig in State.AgentConfigs)
-                        {
-                            var item = agentConfig;
-                            var editor = Editor(item);
-                            <FlareStack Gap="FlareSpacing.XSmall">
-                                <FlareStack Row="true" Align="FlareAlignItems.Center" Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.Small">
-                                    <FlareText Element="span" Typo="TypographyScale.LabelSmall">@InstanceTitle(item, editor)</FlareText>
-                                    <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                                        @(item.AdapterId ?? item.Id) · @CapabilitySource(item)
-                                    </FlareText>
-                                </FlareStack>
-                                <AikoField Label="@Loc.Get("AgentDisplayName")"
-                                           Value="@editor.DisplayName"
-                                           ValueChanged="value => editor.DisplayName = value ?? string.Empty" />
-                                <FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.Small" Wrap="true">
-                                    <label class="aiko-check-chip">
-                                        <input type="checkbox"
-                                               checked="@editor.Enabled"
-                                               @onchange="e => editor.Enabled = (bool)(e.Value ?? false)" />
-                                        @Loc.Get("AgentEnabled")
-                                    </label>
-                                    <AikoNumberField Label="@Loc.Get("AgentPriority")"
-                                                     Value="@editor.Priority"
-                                                     ValueChanged="value => editor.Priority = (int)(value ?? 0)" />
-                                </FlareStack>
-                                <AikoSelectField Label="@Loc.Get("AgentTransport")"
-                                                 Value="@editor.Transport.ToString()"
-                                                 ValueChanged="value => SelectTransport(editor, value)">
-                                    @foreach (var transport in item.SupportedTransports)
-                                    {
-                                        <option value="@transport.ToString()">@transport.ToString()</option>
-                                    }
-                                </AikoSelectField>
-                                @if (editor.Transport == AgentTransport.Acp)
-                                {
-                                    <AikoField Label="@Loc.Get("AgentAcpExecutable")"
-                                               Value="@editor.Executable"
-                                               ValueChanged="value => editor.Executable = value ?? string.Empty" />
-                                }
-                                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Class="aiko-eyebrow">
-                                    @Loc.Get("AgentEnvironment")
-                                </FlareText>
-                                @foreach (var variable in editor.Environment.Entries)
-                                {
-                                    var entry = variable;
-                                    <FlareStack Row="true" Align="FlareAlignItems.End" Gap="FlareSpacing.XSmall">
-                                        <AikoField Label="@Loc.Get("AgentEnvironmentKey")"
-                                                   Value="@entry.Key"
-                                                   ValueChanged="value => entry.Key = value ?? string.Empty" />
-                                        <AikoField Label="@Loc.Get("AgentEnvironmentValue")"
-                                                   Value="@entry.Value"
-                                                   ValueChanged="value => entry.Value = value ?? string.Empty" />
-                                        <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
-                                                     OnClick="() => RemoveVariable(editor, entry)">
-                                            @Loc.Get("Remove")
-                                        </FlareButton>
-                                    </FlareStack>
-                                }
-                                <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm"
-                                             OnClick="() => AddVariable(editor)">
-                                    @Loc.Get("AgentEnvironmentAdd")
-                                </FlareButton>
-                                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                                    @Loc.Get("AgentEnvironmentHint")
-                                </FlareText>
-                                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                                    @Capabilities(item)
-                                </FlareText>
-                                <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm" OnClick="() => SaveAgentAsync(item)">
-                                    @Loc.Get("SaveAgent")
-                                </FlareButton>
-                            </FlareStack>
-                        }
-                        @* One adapter can run as several configured instances - the same executable with another
-                           endpoint, model or token. A new one starts from the default instance's transport and
-                           launcher; its environment is filled here, because the API never sends secrets back. *@
-                        <FlareStack Gap="FlareSpacing.XSmall">
-                            <FlareText Element="span" Typo="TypographyScale.LabelSmall" Class="aiko-eyebrow">
-                                @Loc.Get("AgentInstanceAdd")
-                            </FlareText>
-                            <AikoSelectField Label="@Loc.Get("AgentInstanceAdapter")"
-                                             Value="@newInstanceAdapter"
-                                             ValueChanged="value => newInstanceAdapter = value">
-                                @foreach (var adapter in State.Agents)
-                                {
-                                    var option = adapter;
-                                    <option value="@option.Id">@option.DisplayName</option>
-                                }
-                            </AikoSelectField>
-                            <AikoField Label="@Loc.Get("AgentInstanceId")"
-                                       Value="@newInstanceId"
-                                       ValueChanged="value => newInstanceId = value" />
-                            <FlareButton Variant="ButtonVariant.Text" Size="ButtonSize.Sm" OnClick="AddInstanceAsync">
-                                @Loc.Get("AgentInstanceAdd")
-                            </FlareButton>
-                            @if (instanceMessage is { Length: > 0 } message)
-                            {
-                                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.Error">
-                                    @message
-                                </FlareText>
-                            }
-                        </FlareStack>
+                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                            @Loc.Get("ProjectAgentsHint")
+                        </FlareText>
+                        <FlareNavLink Href="@AgentsHref(board.Project.Handle)">
+                            <ChildContent>@Loc.Get("AgentsOpen")</ChildContent>
+                        </FlareNavLink>
                     </FlareStack>
                 </FlarePaper>
                 @* The linked-projects registry has a screen of its own, reached from the rail: one place to
@@ -207,25 +99,6 @@ else
 }
 
 @code {
-    private readonly Dictionary<string, InstanceEditor> instanceEditors =
-        new(StringComparer.OrdinalIgnoreCase);
-    private string? loadedProjectId;
-    private string? newInstanceAdapter;
-    private string? newInstanceId;
-    private string? instanceMessage;
-
-    /// <summary>What one instance's form holds while it is being edited.</summary>
-    private sealed class InstanceEditor
-    {
-        public string AdapterId { get; init; } = string.Empty;
-        public string DisplayName { get; set; } = string.Empty;
-        public bool Enabled { get; set; } = true;
-        public int Priority { get; set; }
-        public AgentTransport Transport { get; set; }
-        public string Executable { get; set; } = string.Empty;
-        public AgentEnvironmentEditor Environment { get; init; } = new();
-    }
-
     protected override void OnInitialized() => State.Changed += OnStateChanged;
 
     private Task OnStateChanged() => InvokeAsync(StateHasChanged);
@@ -252,130 +125,12 @@ else
     private static string ReleaseHref(string projectHandle) =>
         ProjectRoutes.Release(projectHandle);
 
-    private InstanceEditor Editor(EffectiveAgentConfig config)
-    {
-        if (instanceEditors.TryGetValue(config.Id, out var existing))
-        {
-            return existing;
-        }
-
-        var editor = new InstanceEditor
-        {
-            AdapterId = config.AdapterId ?? config.Id,
-            DisplayName = config.DisplayName ?? config.Id,
-            Enabled = config.Enabled,
-            Priority = config.Priority,
-            Transport = config.Transport,
-            Executable = config.Acp?.Executable ?? string.Empty,
-            Environment = AgentEnvironmentEditor.Load(config.Acp?.Environment)
-        };
-        instanceEditors[config.Id] = editor;
-        return editor;
-    }
-
-    private static string InstanceTitle(EffectiveAgentConfig config, InstanceEditor editor) =>
-        string.IsNullOrWhiteSpace(editor.DisplayName) ? config.Id : editor.DisplayName;
-
-    private static string CapabilitySource(EffectiveAgentConfig config) =>
-        config.Sources.TryGetValue("transport", out var source) ? source.ToString() : "default";
-
-    private static void SelectTransport(InstanceEditor editor, string? value)
-    {
-        if (Enum.TryParse<AgentTransport>(value, out var transport))
-        {
-            editor.Transport = transport;
-        }
-    }
-
-    private static void AddVariable(InstanceEditor editor) => editor.Environment.Add();
-
-    private static void RemoveVariable(InstanceEditor editor, AgentEnvironmentEntry entry) =>
-        editor.Environment.Remove(entry);
-
-    private string Capabilities(EffectiveAgentConfig config) =>
-        $"{Loc.Get("AgentAikoAccess")}: {string.Join(", ", config.Capabilities.AikoAccess ?? [])}; " +
-        $"{Loc.Get("AgentActions")}: {string.Join(", ", config.Capabilities.Actions ?? [])}; " +
-        $"{Loc.Get("AgentStages")}: {string.Join(", ", config.Capabilities.Stages ?? [])}; " +
-        $"{Loc.Get("AgentCardTypes")}: {string.Join(", ", config.Capabilities.CardTypes ?? [])}; " +
-        $"{Loc.Get("AgentSessions")}: {config.Capabilities.MaxConcurrentSessions}";
-
-    private async Task SaveAgentAsync(EffectiveAgentConfig config)
-    {
-        if (State.Board is not { } board ||
-            !instanceEditors.TryGetValue(config.Id, out var editor))
-        {
-            return;
-        }
-
-        var acp = editor.Transport == AgentTransport.Acp
-            ? new AgentAcpConfig(
-                Executable: string.IsNullOrWhiteSpace(editor.Executable)
-                    ? null
-                    : editor.Executable.Trim(),
-                Args: config.Acp?.Args,
-                Environment: editor.Environment.ToEnvironment())
-            : null;
-        await State.SaveAgentConfigAsync(
-            board.Project.Id,
-            new AgentConfig(
-                Id: config.Id,
-                AdapterId: editor.AdapterId,
-                DisplayName: string.IsNullOrWhiteSpace(editor.DisplayName)
-                    ? null
-                    : editor.DisplayName.Trim(),
-                Enabled: editor.Enabled,
-                Priority: editor.Priority,
-                Transport: editor.Transport,
-                Acp: acp));
-    }
-
     /// <summary>
-    /// Creates one more instance of an adapter from its default instance's transport and launcher. The
-    /// environment is not copied: the API sends it masked, and the real values belong to the default
-    /// instance alone.
+    /// Where the project's agents are edited now. The editor lives on its own screen, next to the
+    /// installation's, so this page points at it instead of carrying the second copy.
     /// </summary>
-    private async Task AddInstanceAsync()
-    {
-        if (State.Board is not { } board)
-        {
-            return;
-        }
-
-        instanceMessage = null;
-        var id = newInstanceId?.Trim();
-        if (string.IsNullOrWhiteSpace(id))
-        {
-            instanceMessage = Loc.Get("AgentInstanceNameRequired");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(newInstanceAdapter))
-        {
-            return;
-        }
-
-        var adapterId = newInstanceAdapter;
-        var defaultInstance = State.AgentConfigs.FirstOrDefault(config =>
-            StringComparer.Ordinal.Equals(config.Id, adapterId));
-        var saved = await State.SaveAgentConfigAsync(
-            board.Project.Id,
-            new AgentConfig(
-                Id: id,
-                AdapterId: adapterId,
-                Enabled: true,
-                Priority: 0,
-                Transport: defaultInstance?.Transport,
-                Acp: defaultInstance?.Acp is { } acp
-                    ? new AgentAcpConfig(Executable: acp.Executable, Args: acp.Args)
-                    : null));
-        if (!saved)
-        {
-            return;
-        }
-
-        newInstanceId = null;
-        await State.LoadAgentConfigsAsync(board.Project.Id);
-    }
+    private static string AgentsHref(string projectHandle) =>
+        ProjectRoutes.Section(projectHandle, "agents");
 
     /// <summary>
     /// Writes one pipeline of this project and reloads the board, so the editor's revision follows. Returns
@@ -529,18 +284,6 @@ else
     /// Opens the project the page names. The page carries the project's own panels; the linked-projects
     /// registry it used to hold has moved to its own screen.
     /// </summary>
-    protected override async Task OnParametersSetAsync()
-    {
+    protected override async Task OnParametersSetAsync() =>
         await State.EnsureProjectAsync(ProjectId);
-        if (State.Board is { } board &&
-            !StringComparer.Ordinal.Equals(loadedProjectId, board.Project.Id))
-        {
-            loadedProjectId = board.Project.Id;
-            instanceEditors.Clear();
-            newInstanceAdapter = State.Agents.FirstOrDefault()?.Id;
-            newInstanceId = null;
-            instanceMessage = null;
-            await State.LoadAgentConfigsAsync(board.Project.Id);
-        }
-    }
 }

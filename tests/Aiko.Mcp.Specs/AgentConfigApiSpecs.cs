@@ -165,6 +165,82 @@ public class AgentConfigApiSpecs(AikoServerFixture fixture) : IClassFixture<Aiko
         Assert.DoesNotContain("claude-code-ghost", configs.Keys);
     }
 
+    [Fact]
+    public async Task Deleting_the_user_layer_removes_a_named_instance()
+    {
+        var (http, _, _) = await NewProjectAsync();
+        using var owned = http;
+        var instanceId = $"claude-code-{Guid.NewGuid():N}";
+
+        using var put = await http.PutAsJsonAsync(
+            $"/api/v1/agent-configs/{instanceId}",
+            new { adapterId = "claude-code", priority = 5 });
+        put.EnsureSuccessStatusCode();
+
+        using var before = await http.GetAsync("/api/v1/agent-configs");
+        Assert.Contains(instanceId, (await ReadConfigsAsync(before)).Keys);
+
+        using var deleted = await http.DeleteAsync($"/api/v1/agent-configs/{instanceId}");
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+
+        using var after = await http.GetAsync("/api/v1/agent-configs");
+        Assert.DoesNotContain(instanceId, (await ReadConfigsAsync(after)).Keys);
+
+        using var again = await http.DeleteAsync($"/api/v1/agent-configs/{instanceId}");
+        Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task Deleting_the_project_layer_returns_to_the_user_layer()
+    {
+        var (http, projectId, _) = await NewProjectAsync();
+        using var owned = http;
+        var instanceId = $"claude-code-{Guid.NewGuid():N}";
+        var projectUrl = $"/api/v1/projects/{projectId}/agent-configs/{instanceId}";
+        try
+        {
+            using var global = await http.PutAsJsonAsync(
+                $"/api/v1/agent-configs/{instanceId}",
+                new { adapterId = "claude-code", displayName = "Global", priority = 5 });
+            global.EnsureSuccessStatusCode();
+
+            using var local = await http.PutAsJsonAsync(
+                projectUrl,
+                new { adapterId = "claude-code", displayName = "Project", priority = 9 });
+            local.EnsureSuccessStatusCode();
+
+            using var overridden = await http.GetAsync($"/api/v1/projects/{projectId}/agent-configs");
+            var overriddenConfig = (await ReadConfigsAsync(overridden))[instanceId];
+            Assert.Equal("Project", overriddenConfig.GetProperty("displayName").GetString());
+
+            using var deleted = await http.DeleteAsync(projectUrl);
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+
+            using var inherited = await http.GetAsync($"/api/v1/projects/{projectId}/agent-configs");
+            var inheritedConfig = (await ReadConfigsAsync(inherited))[instanceId];
+            Assert.Equal("Global", inheritedConfig.GetProperty("displayName").GetString());
+            Assert.Equal(5, inheritedConfig.GetProperty("priority").GetInt32());
+
+            using var again = await http.DeleteAsync(projectUrl);
+            Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+        }
+        finally
+        {
+            using var cleanup = await http.DeleteAsync($"/api/v1/agent-configs/{instanceId}");
+        }
+    }
+
+    [Fact]
+    public async Task Deleting_a_project_configuration_of_an_unknown_project_is_refused()
+    {
+        var (http, _, _) = await NewProjectAsync();
+        using var owned = http;
+
+        using var response = await http.DeleteAsync(
+            "/api/v1/projects/no-such-project/agent-configs/claude-code");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     private async Task<(HttpClient Http, string ProjectId, string Root)> NewProjectAsync()
     {
         var name = $"agent-api-{Guid.NewGuid():N}";

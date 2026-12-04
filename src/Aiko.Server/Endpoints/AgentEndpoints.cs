@@ -154,6 +154,18 @@ internal static class AgentEndpoints
                 return TypedResults.Ok(AgentSecretMasking.Mask(
                     await configs.GetEffectiveAsync(null, instanceId, cancellationToken)));
             });
+        // Removing the layer is how an instance returns to what is below it: an adapter default for a
+        // default instance, the user layer for a project override. A missing layer is a 404 rather than a
+        // silent success, so a caller can tell "already inherited" from "nothing was there to remove".
+        app.MapDelete(
+            "/api/v1/agent-configs/{instanceId}",
+            async Task<IResult> (
+                string instanceId,
+                IAgentConfigService configs,
+                CancellationToken cancellationToken) =>
+                await configs.DeleteUserAsync(instanceId, cancellationToken)
+                    ? TypedResults.NoContent()
+                    : TypedResults.NotFound());
         app.MapGet(
             "/api/v1/projects/{projectId}/agent-configs",
             async Task<IResult> (
@@ -197,6 +209,24 @@ internal static class AgentEndpoints
                         project.Id,
                         instanceId,
                         cancellationToken)));
+            });
+        app.MapDelete(
+            "/api/v1/projects/{projectId}/agent-configs/{instanceId}",
+            async Task<IResult> (
+                string projectId,
+                string instanceId,
+                IProjectCatalog catalog,
+                IAgentConfigService configs,
+                CancellationToken cancellationToken) =>
+            {
+                if (await catalog.FindAsync(projectId, cancellationToken) is not { } project)
+                {
+                    return TypedResults.NotFound();
+                }
+
+                return await configs.DeleteProjectAsync(project.Id, instanceId, cancellationToken)
+                    ? TypedResults.NoContent()
+                    : TypedResults.NotFound();
             });
         app.MapPost(
             "/api/v1/projects/{projectId}/agent-route",

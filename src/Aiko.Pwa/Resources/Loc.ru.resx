@@ -1152,6 +1152,72 @@
   <data name="AgentInstanceNameRequired" xml:space="preserve">
     <value>Экземпляру нужно имя.</value>
   </data>
+  <data name="AgentInstancesTitle" xml:space="preserve">
+    <value>Экземпляры</value>
+  </data>
+  <data name="AgentsInstallationTitle" xml:space="preserve">
+    <value>Агенты установки</value>
+  </data>
+  <data name="AgentsInstallationHint" xml:space="preserve">
+    <value>Агенты, найденные на этой машине, их MCP-мосты и глобальные экземпляры, которые Aiko может запускать. Проекты наследуют их, пока не зададут свои.</value>
+  </data>
+  <data name="AgentsLaunchModeLink" xml:space="preserve">
+    <value>Режим запуска и настройки демона</value>
+  </data>
+  <data name="AgentsGlobalTitle" xml:space="preserve">
+    <value>Глобальные экземпляры</value>
+  </data>
+  <data name="AgentsGlobalHint" xml:space="preserve">
+    <value>Проект наследует их, пока не настроит экземпляр с тем же id.</value>
+  </data>
+  <data name="AgentsOpen" xml:space="preserve">
+    <value>Открыть агентов</value>
+  </data>
+  <data name="AgentBridgesMovedHint" xml:space="preserve">
+    <value>Мосты и глобальные экземпляры агентов — на странице «Агенты».</value>
+  </data>
+  <data name="ProjectAgentsTitle" xml:space="preserve">
+    <value>Агенты проекта</value>
+  </data>
+  <data name="ProjectAgentsNav" xml:space="preserve">
+    <value>Агенты</value>
+  </data>
+  <data name="ProjectAgentsHint" xml:space="preserve">
+    <value>Эффективные экземпляры проекта: дефолты адаптеров, экземпляры установки и переопределения проекта.</value>
+  </data>
+  <data name="ProjectAgentsInstancesHint" xml:space="preserve">
+    <value>Экземпляр проекта с тем же id переопределяет экземпляр установки. Верните глобальную настройку, чтобы снова наследовать.</value>
+  </data>
+  <data name="AgentSourceAdapter" xml:space="preserve">
+    <value>адаптер</value>
+  </data>
+  <data name="AgentSourceUser" xml:space="preserve">
+    <value>установка</value>
+  </data>
+  <data name="AgentSourceProject" xml:space="preserve">
+    <value>проект</value>
+  </data>
+  <data name="AgentResetToGlobal" xml:space="preserve">
+    <value>Вернуть глобальную настройку</value>
+  </data>
+  <data name="AgentResetToAdapter" xml:space="preserve">
+    <value>Сбросить к настройкам адаптера</value>
+  </data>
+  <data name="AgentDeleteInstance" xml:space="preserve">
+    <value>Удалить экземпляр</value>
+  </data>
+  <data name="AgentDeleteConfirm" xml:space="preserve">
+    <value>Удалить этот слой? Его переменные окружения, включая секреты, будут удалены.</value>
+  </data>
+  <data name="AgentResetDone" xml:space="preserve">
+    <value>Слой удалён; теперь действует наследование.</value>
+  </data>
+  <data name="AgentResetFailed" xml:space="preserve">
+    <value>Не удалось удалить настройку.</value>
+  </data>
+  <data name="AgentSaveFailed" xml:space="preserve">
+    <value>Не удалось сохранить настройки агента.</value>
+  </data>
   <data name="AgentPartiallyConnected" xml:space="preserve">
     <value>подключён частично ({0}/{1})</value>
   </data>

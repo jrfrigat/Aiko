@@ -21,6 +21,15 @@ public interface IAgentConfigStore
         AgentConfig config,
         CancellationToken cancellationToken);
 
+    /// <summary>Removes the user-level document, saying whether one was there.</summary>
+    ValueTask<bool> DeleteUserAsync(string instanceId, CancellationToken cancellationToken);
+
+    /// <summary>Removes the project-level document, saying whether one was there.</summary>
+    ValueTask<bool> DeleteProjectAsync(
+        string projectId,
+        string instanceId,
+        CancellationToken cancellationToken);
+
     /// <summary>Lists the instance ids that have a user-level document.</summary>
     ValueTask<IReadOnlyList<string>> ListUserAsync(CancellationToken cancellationToken);
 

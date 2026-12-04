@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Aiko.Application.Agents;
@@ -68,6 +69,15 @@ internal sealed class WorkspaceState : IAsyncDisposable
 
     /// <summary>Effective agent configurations of the open project.</summary>
     public IReadOnlyList<EffectiveAgentConfig> AgentConfigs { get; private set; } = [];
+
+    /// <summary>
+    /// Effective agent configurations of the installation: adapter defaults plus the user-level layer.
+    /// </summary>
+    /// <remarks>
+    /// Kept apart from <see cref="AgentConfigs"/> so opening the installation's agents screen does not
+    /// replace the project list a card or the project screen is reading.
+    /// </remarks>
+    public IReadOnlyList<EffectiveAgentConfig> UserAgentConfigs { get; private set; } = [];
 
     /// <summary>
     /// The project templates a new project can be created from. Read once with the rest of the shell data;
@@ -481,6 +491,136 @@ internal sealed class WorkspaceState : IAsyncDisposable
                         ? effective
                         : item)
                     .ToArray();
+            }
+
+            await NotifyAsync();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Error = FailureText.Describe(exception);
+            await NotifyAsync();
+            return false;
+        }
+    }
+
+    /// <summary>Reads the installation-level effective agent configurations.</summary>
+    public async Task LoadUserAgentConfigsAsync()
+    {
+        try
+        {
+            UserAgentConfigs = await _http.GetFromJsonAsync<IReadOnlyList<EffectiveAgentConfig>>(
+                "api/v1/agent-configs",
+                PwaJson.Options) ?? [];
+        }
+        catch (Exception exception)
+        {
+            Error = FailureText.Describe(exception);
+            UserAgentConfigs = [];
+        }
+
+        await NotifyAsync();
+    }
+
+    /// <summary>Saves the user layer of one agent configuration and keeps the effective answer.</summary>
+    public async Task<bool> SaveUserAgentConfigAsync(AgentConfig config)
+    {
+        if (string.IsNullOrWhiteSpace(config.Id))
+        {
+            return false;
+        }
+
+        Error = null;
+        try
+        {
+            using var response = await _http.PutAsJsonAsync(
+                $"api/v1/agent-configs/{Uri.EscapeDataString(config.Id)}",
+                config,
+                PwaJson.Options);
+            if (!response.IsSuccessStatusCode)
+            {
+                var refusal = await response.Content.ReadFromJsonAsync<ErrorResponse>(
+                    PwaJson.Options);
+                Error = refusal?.Message ?? FailureText.Describe(
+                    new HttpRequestException(response.ReasonPhrase));
+                await NotifyAsync();
+                return false;
+            }
+
+            var effective = await response.Content.ReadFromJsonAsync<EffectiveAgentConfig>(
+                PwaJson.Options);
+            if (effective is not null)
+            {
+                UserAgentConfigs = UserAgentConfigs
+                    .Where(item => !StringComparer.Ordinal.Equals(item.Id, effective.Id))
+                    .Append(effective)
+                    .OrderBy(item => item.AdapterId ?? item.Id, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+            }
+
+            await NotifyAsync();
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Error = FailureText.Describe(exception);
+            await NotifyAsync();
+            return false;
+        }
+    }
+
+    /// <summary>Removes the user layer of one instance; the adapter default or project layer remains.</summary>
+    public async Task<bool> DeleteUserAgentConfigAsync(string instanceId)
+    {
+        var removed = await DeleteAgentConfigAsync(
+            $"api/v1/agent-configs/{Uri.EscapeDataString(instanceId)}");
+        if (removed)
+        {
+            await LoadUserAgentConfigsAsync();
+        }
+
+        return removed;
+    }
+
+    /// <summary>Removes a project override, returning the instance to its installation configuration.</summary>
+    public async Task<bool> DeleteProjectAgentConfigAsync(string projectId, string instanceId)
+    {
+        var removed = await DeleteAgentConfigAsync(
+            $"api/v1/projects/{Uri.EscapeDataString(projectId)}/agent-configs/" +
+            $"{Uri.EscapeDataString(instanceId)}");
+        if (removed)
+        {
+            await LoadAgentConfigsAsync(projectId);
+        }
+
+        return removed;
+    }
+
+    /// <summary>
+    /// Deletes one stored agent-configuration layer. A layer that is already absent counts as done: the
+    /// caller asked for inheritance, and there is nothing left to remove twice.
+    /// </summary>
+    private async Task<bool> DeleteAgentConfigAsync(string url)
+    {
+        Error = null;
+        try
+        {
+            using var response = await _http.DeleteAsync(url);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                await NotifyAsync();
+                return true;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var refusal = await response.Content.ReadFromJsonAsync<ErrorResponse>(
+                    PwaJson.Options);
+                Error = refusal?.Message ?? FailureText.Describe(
+                    new HttpRequestException(response.ReasonPhrase));
+                await NotifyAsync();
+                return false;
             }
 
             await NotifyAsync();

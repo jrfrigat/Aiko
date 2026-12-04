@@ -360,6 +360,17 @@ public sealed class ExecutionLaunchServiceSpecs
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public ValueTask<bool> DeleteUserAsync(
+            string instanceId,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public ValueTask<bool> DeleteProjectAsync(
+            string projectId,
+            string instanceId,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public void Validate(EffectiveAgentConfig config)
         {
         }

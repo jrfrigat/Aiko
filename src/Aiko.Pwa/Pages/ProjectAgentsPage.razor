@@ -1,0 +1,120 @@
+@page "/p/{ProjectId}/agents"
+@inject WorkspaceState State
+@implements IAsyncDisposable
+
+@* The project's view of the same instances: what the adapter, the installation and the project each
+   state. An override is this project's own layer; removing it is how the instance returns to the
+   installation's configuration. *@
+<PageTitle>@Loc.Get("ProjectAgentsTitle")</PageTitle>
+<FlareText Element="h1" Class="aiko-visually-hidden" Typo="TypographyScale.HeadlineSmall">@Loc.Get("ProjectAgentsTitle")</FlareText>
+
+@if (State.BoardPending)
+{
+    <AikoSkeletonRegion>
+        <FlareStack Gap="FlareSpacing.Medium">
+            <AikoSkeletonPanel Lines="4" Height="var(--aiko-skeleton-panel-size)" />
+            <AikoSkeletonPanel Lines="7" Height="var(--aiko-skeleton-fold-size)" />
+        </FlareStack>
+    </AikoSkeletonRegion>
+}
+else if (State.Board is not { } board)
+{
+    <FlareAlert Severity="AlertSeverity.Info" Variant="AlertVariant.Text">@Loc.Get("BoardUnavailable")</FlareAlert>
+}
+else
+{
+    <FlareStack Gap="FlareSpacing.Medium">
+        <FlarePaper Elevation="0" Padding="FlareSpacing.Large" Square="true" Class="aiko-panel">
+            <FlareStack Gap="FlareSpacing.Small">
+                <FlareText Element="h2" Typo="TypographyScale.TitleMedium">@Loc.Get("ProjectAgentsTitle")</FlareText>
+                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                    @Loc.Get("ProjectAgentsHint")
+                </FlareText>
+                <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.Small" Wrap="true">
+                    <FlareNavLink Href="@SettingsHref(board.Project.Handle)">
+                        <ChildContent>@Loc.Get("ProjectSettingsNav")</ChildContent>
+                    </FlareNavLink>
+                    <FlareNavLink Href="/agents">
+                        <ChildContent>@Loc.Get("Agents")</ChildContent>
+                    </FlareNavLink>
+                </FlareStack>
+
+                @if (State.ProjectConnections.Count > 0)
+                {
+                    <FlareText Element="span" Typo="TypographyScale.LabelSmall" Class="aiko-eyebrow">
+                        @Loc.Get("Agents")
+                    </FlareText>
+                    @foreach (var connection in State.ProjectConnections)
+                    {
+                        var item = connection;
+                        <FlareStack Row="true" Align="FlareAlignItems.Center"
+                                    Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.Small">
+                            <FlareText Element="span" Typo="TypographyScale.LabelSmall">@item.DisplayName</FlareText>
+                            <FlareText Element="span" Typo="TypographyScale.LabelSmall"
+                                       Color="@(item.Connected ? FlareColor.Success : FlareColor.OnSurfaceVariant2)">
+                                @(item.Connected ? Loc.Get("AgentConnected") : Loc.Get("AgentNotConnected"))
+                            </FlareText>
+                        </FlareStack>
+                    }
+                    <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                        @Loc.Get("AgentsHint")
+                    </FlareText>
+                }
+            </FlareStack>
+        </FlarePaper>
+
+        <AgentInstances ProjectId="@board.Project.Id"
+                        Configs="State.AgentConfigs"
+                        Adapters="State.Agents"
+                        Save="SaveAsync"
+                        Remove="RemoveAsync"
+                        Reload="ReloadAsync"
+                        Title="@Loc.Get("AgentInstancesTitle")"
+                        Hint="@Loc.Get("ProjectAgentsInstancesHint")" />
+    </FlareStack>
+}
+
+@code {
+    private string? _loadedProjectId;
+
+    protected override void OnInitialized() => State.Changed += OnStateChanged;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await State.EnsureProjectAsync(ProjectId);
+        if (State.Board is { } board &&
+            !StringComparer.Ordinal.Equals(_loadedProjectId, board.Project.Id))
+        {
+            _loadedProjectId = board.Project.Id;
+            await State.LoadAgentConfigsAsync(board.Project.Id);
+        }
+    }
+
+    private Task OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public ValueTask DisposeAsync()
+    {
+        State.Changed -= OnStateChanged;
+        return ValueTask.CompletedTask;
+    }
+
+    [Parameter] public string ProjectId { get; set; } = string.Empty;
+
+    private static string SettingsHref(string projectHandle) =>
+        ProjectRoutes.Section(projectHandle, "settings");
+
+    private Task<bool> SaveAsync(AgentConfig config) =>
+        State.Board is { } board
+            ? State.SaveAgentConfigAsync(board.Project.Id, config)
+            : Task.FromResult(false);
+
+    private Task<bool> RemoveAsync(string instanceId) =>
+        State.Board is { } board
+            ? State.DeleteProjectAgentConfigAsync(board.Project.Id, instanceId)
+            : Task.FromResult(false);
+
+    private Task ReloadAsync() =>
+        State.Board is { } board
+            ? State.LoadAgentConfigsAsync(board.Project.Id)
+            : Task.CompletedTask;
+}

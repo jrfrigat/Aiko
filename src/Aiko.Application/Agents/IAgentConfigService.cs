@@ -23,6 +23,15 @@ public interface IAgentConfigService
         AgentConfig config,
         CancellationToken cancellationToken);
 
+    /// <summary>Removes the user-level layer of one instance, saying whether it was there.</summary>
+    ValueTask<bool> DeleteUserAsync(string instanceId, CancellationToken cancellationToken);
+
+    /// <summary>Removes the project-level layer of one instance, saying whether it was there.</summary>
+    ValueTask<bool> DeleteProjectAsync(
+        string projectId,
+        string instanceId,
+        CancellationToken cancellationToken);
+
     /// <summary>Throws when the effective configuration cannot be used.</summary>
     void Validate(EffectiveAgentConfig config);
 }

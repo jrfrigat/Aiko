@@ -350,6 +350,17 @@ public class AgentRegistrySpecs
             CancellationToken cancellationToken) =>
             ValueTask.CompletedTask;
 
+        public ValueTask<bool> DeleteUserAsync(
+            string instanceId,
+            CancellationToken cancellationToken) =>
+            ValueTask.FromResult(false);
+
+        public ValueTask<bool> DeleteProjectAsync(
+            string projectId,
+            string instanceId,
+            CancellationToken cancellationToken) =>
+            ValueTask.FromResult(false);
+
         public ValueTask<IReadOnlyList<string>> ListUserAsync(CancellationToken cancellationToken) =>
             ValueTask.FromResult<IReadOnlyList<string>>(
                 [.. documents.Select(document => document.Id!)]);
