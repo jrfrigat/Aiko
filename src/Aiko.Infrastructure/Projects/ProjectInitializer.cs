@@ -287,7 +287,8 @@ public sealed class ProjectInitializer(
             new AppSettings(
                 AppSettings.CurrentSchemaVersion,
                 template.Settings?.Execution ?? ExecutionSettings.SafeDefault,
-                template.Settings?.Priority ?? PrioritySettings.SafeDefault),
+                template.Settings?.Priority ?? PrioritySettings.SafeDefault,
+                Launch: template.Settings?.Launch),
             cancellationToken);
     }
 

@@ -1,4 +1,5 @@
 using Aiko.Domain.Cards;
+using Aiko.Domain.Execution;
 
 namespace Aiko.Domain.Workflow;
 
@@ -37,6 +38,10 @@ namespace Aiko.Domain.Workflow;
 /// <param name="Color">
 /// Accent colour id from <see cref="AppearanceCatalog.Colors"/>, or null for the positional default.
 /// </param>
+/// <param name="AgentLaunchMode">
+/// Launch mode this stage uses, or null to inherit the project's and then the installation's. Recorded on the
+/// stage because one stage may need a confirmation where the rest of the pipeline is automatic.
+/// </param>
 public sealed record StageDefinition(
     string Id,
     string Title,
@@ -51,7 +56,8 @@ public sealed record StageDefinition(
     IReadOnlyList<string>? SkillsBeforeInstruction = null,
     IReadOnlyList<string>? SkillsAfterInstruction = null,
     string? Icon = null,
-    string? Color = null)
+    string? Color = null,
+    AgentLaunchMode? AgentLaunchMode = null)
 {
     /// <summary>The allowed executors, or an empty list when the stage allows every adapter.</summary>
     public IReadOnlyList<string> AllowedAgents => AllowedAgentAdapterIds ?? [];

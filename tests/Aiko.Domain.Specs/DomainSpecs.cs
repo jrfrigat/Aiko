@@ -65,6 +65,25 @@ public class DomainSpecs
     }
 
     [Fact]
+    public void Safe_launch_settings_keep_the_launch_manual()
+    {
+        // A project that states nothing must keep the behaviour it had: Aiko starts nothing by itself.
+        Assert.Equal(AgentLaunchMode.Manual, LaunchSettings.SafeDefault.AgentLaunchMode);
+
+        // A stage that states nothing inherits the level above rather than pinning a mode of its own.
+        var stage = new StageDefinition(
+            "implementation",
+            "Implementation",
+            30,
+            "Do the work.",
+            ["Task"],
+            null,
+            [],
+            new Dictionary<string, ActionPolicy>());
+        Assert.Null(stage.AgentLaunchMode);
+    }
+
+    [Fact]
     public void Scope_matcher_understands_recursive_globs()
     {
         Assert.True(ScopeMatcher.Matches("src/**", "src/Aiko.Server/Program.cs"));

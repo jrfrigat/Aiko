@@ -1058,6 +1058,27 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
     }
 
     [Fact]
+    public async Task Update_settings_tool_refuses_a_launch_mode_change()
+    {
+        await using var client = await ConnectAsync();
+
+        // The launch mode is the person's decision: an agent that could set it to Automatic would make every
+        // project start agents without the user saying so. Writing other settings with the current section
+        // stays allowed; changing the section itself does not.
+        var refused = await client.CallToolAsync(
+            "aiko_update_settings",
+            new Dictionary<string, object?>
+            {
+                ["templateId"] = "default",
+                ["settings"] = "{\"launch\":{\"agentLaunchMode\":\"Automatic\"}}"
+            },
+            cancellationToken: CancellationToken.None);
+
+        Assert.Equal(true, refused.IsError);
+        Assert.Contains("launch mode", FirstText(refused), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Doctor_tool_reports_the_installation()
     {
         await using var client = await ConnectAsync();

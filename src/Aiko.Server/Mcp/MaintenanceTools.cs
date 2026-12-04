@@ -192,6 +192,7 @@ internal sealed class MaintenanceTools(
             }
 
             RefusePolicyChange(template.Settings?.Execution ?? ExecutionSettings.SafeDefault, document.Execution);
+            RefuseLaunchPolicyChange(template.Settings?.Launch, document.Launch);
 
             // One version for the whole document, exactly as the REST write does it: the settings are part of
             // the template's content, and a project records which version of it it was created from.
@@ -206,6 +207,9 @@ internal sealed class MaintenanceTools(
         RefusePolicyChange(
             await appSettings.GetEffectiveExecutionAsync(projectId!, cancellationToken),
             document.Execution);
+        RefuseLaunchPolicyChange(
+            (await appSettings.LoadAsync(projectId, cancellationToken)).Snapshot?.Launch,
+            document.Launch);
         await appSettings.SaveProjectAsync(projectId!, document, cancellationToken);
 
         // The answer is the effective view rather than the document that was sent: it is the same shape
@@ -250,5 +254,22 @@ internal sealed class MaintenanceTools(
                 $"The execution policies are the user's decision, so an agent cannot change them ({string.Join(", ", changed)}). "
                 + "Ask the user to change them on the Settings screen, and send the current values when writing other settings.");
         }
+    }
+
+    /// <summary>
+    /// Refuses a settings write that would change the agent launch mode. The two are compared as stored
+    /// sections, not as effective values: dropping the section is a different statement from stating
+    /// <c>Manual</c>, because the former inherits the installation's mode and the latter pins the project.
+    /// </summary>
+    private static void RefuseLaunchPolicyChange(LaunchSettings? current, LaunchSettings? requested)
+    {
+        if (Equals(current, requested))
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            "The agent launch mode is the user's decision, so an agent cannot change it. Ask the user to "
+            + "change it on the Settings screen, and send the current launch section when writing other settings.");
     }
 }

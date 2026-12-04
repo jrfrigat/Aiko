@@ -1042,6 +1042,48 @@ public class RestApiSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerF
     }
 
     [Fact]
+    public async Task The_launch_mode_round_trips_through_the_settings_document()
+    {
+        using var http = CreateClient();
+        var root = Path.Combine(Path.GetTempPath(), "Aiko.Specs", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var project = await InitializeProjectAsync(http, root);
+
+            using var saved = await http.PutAsJsonAsync(
+                $"api/v1/projects/{project}/settings/document",
+                new
+                {
+                    schemaVersion = 1,
+                    launch = new { agentLaunchMode = "ManualConfirm" }
+                });
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+            var view = await http.GetFromJsonAsync<JsonElement>($"api/v1/projects/{project}/settings");
+            Assert.Equal(
+                "ManualConfirm",
+                view.GetProperty("effectiveLaunch").GetProperty("agentLaunchMode").GetString());
+            Assert.Equal("project", view.GetProperty("launchSource").GetString());
+
+            // The launch section is a typed record like every other section: a field it does not define is a
+            // refusal, not a value silently dropped.
+            using var refused = await http.PutAsJsonAsync(
+                $"api/v1/projects/{project}/settings/document",
+                new
+                {
+                    schemaVersion = 1,
+                    launch = new { agentLaunchMode = "ManualConfirm", automatic = true }
+                });
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public async Task A_settings_document_round_trips_without_changing_the_file()
     {
         using var http = CreateClient();

@@ -30,6 +30,14 @@ public interface IAppSettingsService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Returns the effective launch mode of a project: its own launch section, the installation's when the
+    /// project states none, or the safe default.
+    /// </summary>
+    ValueTask<LaunchSettings> GetEffectiveLaunchAsync(
+        string projectId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Returns the effective cross-project write policy of a project: whether an agent in another project may
     /// create cards here, and which projects may.
     /// </summary>
@@ -64,6 +72,13 @@ public interface IAppSettingsService
     /// </summary>
     ValueTask SaveProjectAsync(
         string projectId,
+        AppSettings settings,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves the installation-level settings: the launch mode that sits below every project.
+    /// </summary>
+    ValueTask SaveUserAsync(
         AppSettings settings,
         CancellationToken cancellationToken);
 }

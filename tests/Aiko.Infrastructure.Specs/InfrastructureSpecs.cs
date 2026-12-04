@@ -1640,6 +1640,68 @@ public class InfrastructureSpecs
     }
 
     [Fact]
+    public async Task User_launch_mode_is_inherited_and_a_project_can_override_it()
+    {
+        await WithInitializedProjectAsync(async context =>
+        {
+            var paths = new AikoDataPaths(context.Database.DatabasePath);
+            var service = new AppSettingsService(new FileAppSettingsStore(context.Catalog, paths));
+
+            // A project created from the template states no launch mode, so it inherits the installation's -
+            // and the installation states nothing, so the safe Manual is what the project runs with.
+            var initial = await service.LoadAsync(context.Project.Id, CancellationToken.None);
+            Assert.Equal(AgentLaunchMode.Manual, initial.EffectiveLaunch.AgentLaunchMode);
+            Assert.Equal(AppSettingsSources.Default, initial.LaunchSource);
+
+            await service.SaveUserAsync(
+                new AppSettings(
+                    AppSettings.CurrentSchemaVersion,
+                    Launch: new LaunchSettings(AgentLaunchMode.Automatic)),
+                CancellationToken.None);
+
+            var inherited = await service.LoadAsync(context.Project.Id, CancellationToken.None);
+            Assert.Equal(AgentLaunchMode.Automatic, inherited.EffectiveLaunch.AgentLaunchMode);
+            Assert.Equal(AppSettingsSources.User, inherited.LaunchSource);
+
+            await service.SaveProjectAsync(
+                context.Project.Id,
+                new AppSettings(
+                    AppSettings.CurrentSchemaVersion,
+                    Launch: new LaunchSettings(AgentLaunchMode.ManualConfirm)),
+                CancellationToken.None);
+
+            var overridden = await service.LoadAsync(context.Project.Id, CancellationToken.None);
+            Assert.Equal(AgentLaunchMode.ManualConfirm, overridden.EffectiveLaunch.AgentLaunchMode);
+            Assert.Equal(AppSettingsSources.Project, overridden.LaunchSource);
+        });
+    }
+
+    [Fact]
+    public async Task The_installation_settings_document_keeps_only_the_launch_section()
+    {
+        await WithInitializedProjectAsync(async context =>
+        {
+            var paths = new AikoDataPaths(context.Database.DatabasePath);
+            var service = new AppSettingsService(new FileAppSettingsStore(context.Catalog, paths));
+
+            // The installation document is the level below the project, and only for the launch mode: an
+            // execution policy written there must not become a second, machine-wide answer.
+            await service.SaveUserAsync(
+                new AppSettings(
+                    AppSettings.CurrentSchemaVersion,
+                    new ExecutionSettings(WorkspaceMode.Shared, 5, ActionPolicy.Allow, ActionPolicy.Allow),
+                    Launch: new LaunchSettings(AgentLaunchMode.Automatic)),
+                CancellationToken.None);
+
+            var user = await service.LoadAsync(null, CancellationToken.None);
+            Assert.NotNull(user.Snapshot);
+            Assert.Equal(AgentLaunchMode.Automatic, user.EffectiveLaunch.AgentLaunchMode);
+            Assert.Null(user.Snapshot!.Execution);
+            Assert.Equal(ExecutionSettings.SafeDefault, user.EffectiveExecution);
+        });
+    }
+
+    [Fact]
     public async Task Board_priorities_combine_task_and_parent_values()
     {
         await WithInitializedProjectAsync(async context =>

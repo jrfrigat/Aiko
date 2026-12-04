@@ -1045,7 +1045,9 @@ else
                     _template?.Settings?.Execution ?? ExecutionSettings.SafeDefault,
                     _template?.Settings?.Execution is null ? AppSettingsSources.Default : AppSettingsSources.Project,
                     _template?.Settings?.Priority ?? PrioritySettings.SafeDefault,
-                    _template?.Settings?.Priority is null ? AppSettingsSources.Default : AppSettingsSources.Project);
+                    _template?.Settings?.Priority is null ? AppSettingsSources.Default : AppSettingsSources.Project,
+                    _template?.Settings?.Launch ?? LaunchSettings.SafeDefault,
+                    _template?.Settings?.Launch is null ? AppSettingsSources.Default : AppSettingsSources.Project);
             }
             else
             {
@@ -1320,7 +1322,10 @@ else
                         MemorySearchSettings.LocalProvider,
                         string.IsNullOrWhiteSpace(_memorySearchModelId) ? null : _memorySearchModelId.Trim(),
                         _view?.Snapshot?.MemorySearch?.MinimumScore
-                            ?? MemorySearchSettings.SafeDefault.MinimumScore)),
+                            ?? MemorySearchSettings.SafeDefault.MinimumScore),
+                    // The launch mode has its own controls on the card and the workflow editor; this form keeps
+                    // whatever the level stores rather than resetting a setting it does not edit.
+                    _view?.Snapshot?.Launch),
                 PwaJson.Options);
             if (!response.IsSuccessStatusCode)
             {
@@ -1495,6 +1500,8 @@ else
             ExecutionSettings.SafeDefault,
             AppSettingsSources.Default,
             PrioritySettings.SafeDefault,
+            AppSettingsSources.Default,
+            LaunchSettings.SafeDefault,
             AppSettingsSources.Default));
 
         await SaveAsync();

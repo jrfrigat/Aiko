@@ -165,7 +165,8 @@ public sealed class ProjectTemplateApplier(
             new AppSettings(
                 AppSettings.CurrentSchemaVersion,
                 templateSettings.Execution ?? current?.Execution ?? ExecutionSettings.SafeDefault,
-                templateSettings.Priority ?? current?.Priority ?? PrioritySettings.SafeDefault),
+                templateSettings.Priority ?? current?.Priority ?? PrioritySettings.SafeDefault,
+                Launch: templateSettings.Launch ?? current?.Launch),
             cancellationToken);
     }
 

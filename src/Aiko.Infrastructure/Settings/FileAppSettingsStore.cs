@@ -6,10 +6,10 @@ using Aiko.Infrastructure.Storage;
 namespace Aiko.Infrastructure.Settings;
 
 /// <summary>
-/// File-based application settings: the project-local .aiko/settings.json, written atomically with
-/// source-generated JSON.
+/// File-based application settings: the project-local .aiko/settings.json and the installation-level
+/// app-settings.json, written atomically with source-generated JSON.
 /// </summary>
-public sealed class FileAppSettingsStore(IProjectCatalog projects) : IAppSettingsStore
+public sealed class FileAppSettingsStore(IProjectCatalog projects, AikoDataPaths? dataPaths = null) : IAppSettingsStore
 {
     /// <inheritdoc />
     public async ValueTask<AppSettings?> ReadProjectAsync(
@@ -18,16 +18,28 @@ public sealed class FileAppSettingsStore(IProjectCatalog projects) : IAppSetting
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectId);
         var path = await GetProjectSettingsPathAsync(projectId, cancellationToken);
-        if (!File.Exists(path))
+        return await ReadAsync(path, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public ValueTask<AppSettings?> ReadUserAsync(CancellationToken cancellationToken) =>
+        dataPaths is null
+            ? ValueTask.FromResult<AppSettings?>(null)
+            : ReadAsync(dataPaths.ApplicationSettingsPath, cancellationToken);
+
+    /// <inheritdoc />
+    public async ValueTask SaveUserAsync(
+        AppSettings settings,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (dataPaths is null)
         {
-            return null;
+            throw new InvalidOperationException(
+                "This host has no installation settings path, so the user settings cannot be written.");
         }
 
-        await using var input = File.OpenRead(path);
-        return await JsonSerializer.DeserializeAsync(
-            input,
-            SettingsJsonContext.Default.AppSettings,
-            cancellationToken);
+        await WriteAtomicallyAsync(dataPaths.ApplicationSettingsPath, settings, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -41,6 +53,22 @@ public sealed class FileAppSettingsStore(IProjectCatalog projects) : IAppSetting
         var path = await GetProjectSettingsPathAsync(projectId, cancellationToken);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await WriteAtomicallyAsync(path, settings, cancellationToken);
+    }
+
+    private static async ValueTask<AppSettings?> ReadAsync(
+        string path,
+        CancellationToken cancellationToken)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        await using var input = File.OpenRead(path);
+        return await JsonSerializer.DeserializeAsync(
+            input,
+            SettingsJsonContext.Default.AppSettings,
+            cancellationToken);
     }
 
     private async ValueTask<string> GetProjectSettingsPathAsync(

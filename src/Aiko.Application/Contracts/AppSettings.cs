@@ -14,7 +14,8 @@ public sealed record AppSettings(
     PrioritySettings? Priority = null,
     CrossProjectSettings? CrossProject = null,
     ReleaseSettings? Release = null,
-    MemorySearchSettings? MemorySearch = null)
+    MemorySearchSettings? MemorySearch = null,
+    LaunchSettings? Launch = null)
 {
     /// <summary>
     /// Schema version written by the current application version.

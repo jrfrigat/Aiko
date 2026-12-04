@@ -1460,6 +1460,7 @@
         public int Order { get; set; }
         public required string Instruction { get; set; }
         public string? DefaultAgentAdapterId { get; set; }
+        public AgentLaunchMode? AgentLaunchMode { get; set; }
         public string? Icon { get; set; }
         public string? Color { get; set; }
         public string? ArtifactLines { get; set; }
@@ -1478,6 +1479,7 @@
             Order = stage.Order,
             Instruction = stage.Instruction,
             DefaultAgentAdapterId = stage.DefaultAgentAdapterId,
+            AgentLaunchMode = stage.AgentLaunchMode,
             Icon = stage.Icon,
             Color = stage.Color,
             ArtifactLines = string.Join(Environment.NewLine, stage.RequiredArtifacts.Select(artifact =>
@@ -1506,6 +1508,7 @@
             ParseCommands(BeforeSkillLines),
             ParseCommands(AfterSkillLines),
             AppearanceCatalog.NormalizeIcon(Icon),
-            AppearanceCatalog.NormalizeColor(Color));
+            AppearanceCatalog.NormalizeColor(Color),
+            AgentLaunchMode);
     }
 }

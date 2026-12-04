@@ -32,7 +32,8 @@ internal static class SettingsEndpoints
         "priority",
         "crossProject",
         "release",
-        "memorySearch"
+        "memorySearch",
+        "launch"
     };
 
     /// <summary>
@@ -157,8 +158,8 @@ internal static class SettingsEndpoints
                 {
                     return (null,
                         $"Unknown settings field '{property.Name}'. A document states schemaVersion, "
-                        + "execution, priority, crossProject, release and memorySearch; the resolved view is "
-                        + "read from GET /settings and is not a document.");
+                        + "execution, priority, crossProject, release, memorySearch and launch; the resolved "
+                        + "view is read from GET /settings and is not a document.");
                 }
             }
 

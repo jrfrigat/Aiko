@@ -6,9 +6,8 @@ namespace Aiko.Infrastructure.Settings;
 
 /// <summary>
 /// Resolves the settings a project runs with: its own document, or the built-in safe defaults for a
-/// section it does not state. There is no level above the project - what a project does not state it does
-/// not inherit from anything, because a project is created as a copy of a template and owns it from then
-/// on.
+/// section it does not state. The installation document supplies one level below the project, and only
+/// for the launch mode - every other section still belongs to the project.
 /// </summary>
 public sealed class AppSettingsService(IAppSettingsStore store) : IAppSettingsService
 {
@@ -17,6 +16,7 @@ public sealed class AppSettingsService(IAppSettingsStore store) : IAppSettingsSe
         string? projectId,
         CancellationToken cancellationToken)
     {
+        var user = await store.ReadUserAsync(cancellationToken);
         var project = projectId is null
             ? null
             : await store.ReadProjectAsync(projectId, cancellationToken);
@@ -31,12 +31,31 @@ public sealed class AppSettingsService(IAppSettingsStore store) : IAppSettingsSe
             ? AppSettingsSources.Default
             : AppSettingsSources.Project;
 
+        var launch = project?.Launch ?? user?.Launch ?? LaunchSettings.SafeDefault;
+        var launchSource = project?.Launch is not null
+            ? AppSettingsSources.Project
+            : user?.Launch is not null
+                ? AppSettingsSources.User
+                : AppSettingsSources.Default;
+
         return new AppSettingsView(
-            project,
+            projectId is null ? user : project,
             execution,
             executionSource,
             priority,
-            prioritySource);
+            prioritySource,
+            launch,
+            launchSource);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<LaunchSettings> GetEffectiveLaunchAsync(
+        string projectId,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectId);
+        var view = await LoadAsync(projectId, cancellationToken);
+        return view.EffectiveLaunch;
     }
 
     /// <inheritdoc />
@@ -108,6 +127,24 @@ public sealed class AppSettingsService(IAppSettingsStore store) : IAppSettingsSe
         return store.SaveProjectAsync(
             projectId,
             settings with { SchemaVersion = AppSettings.CurrentSchemaVersion },
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Only the launch section is kept. The installation document is the one level above the project, and
+    /// letting it carry execution policies would give every project a second, machine-wide place where those
+    /// decisions could be changed without opening the project that owns them.
+    /// </remarks>
+    public ValueTask SaveUserAsync(
+        AppSettings settings,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return store.SaveUserAsync(
+            new AppSettings(
+                AppSettings.CurrentSchemaVersion,
+                Launch: settings.Launch),
             cancellationToken);
     }
 }
