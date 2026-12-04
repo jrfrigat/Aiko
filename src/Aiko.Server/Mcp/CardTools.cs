@@ -927,8 +927,8 @@ internal sealed class CardTools(
         {
             case CrossProjectWritePolicy.Deny:
                 throw new InvalidOperationException(
-                    $"Cross-project writing is denied by project {source.Handle}: a note cannot be left in "
-                    + $"{target.Handle}.");
+                    $"Cross-project writing is denied by project {source.Handle}: {target.Handle} cannot be "
+                    + "changed this way.");
             case CrossProjectWritePolicy.Ask when !userConfirmed:
                 throw new InvalidOperationException(
                     $"Project {source.Handle} asks before writing to {target.Handle}: ask the user, then call "
