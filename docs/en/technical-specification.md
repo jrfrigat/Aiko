@@ -561,7 +561,7 @@ the person as the command's `failed` message.
 | MCP | `aiko_list_commands`, `aiko_claim_command`, `aiko_finish_command`, and `aiko_list_board` for the order the pass walks |
 | CLI | `aiko commands [--project <id>] [--card <id>] [--state <open\|all\|state>]` |
 | Agent procedure | `aiko-commands` - reads the queue, takes one command, carries it out, closes it; `aiko-run-all` - works the board, which is what a `RunBoard` command asks for |
-| UI | Card page - *Command for an agent*: place one, and read what became of it - waiting, taken, or the outcome the agent reported. Board - *Work the board*: places a `RunBoard` command and shows what became of it. Release screen - *Release*: the version of the daemon that is running, the last release and the state of the tree, and a button that places a `Release` command; project settings - *How a release is conducted*: the order in words, and what installing the archive touches and what it leaves alone |
+| UI | Card page - *Command for an agent*: place one, and see whether it is waiting or taken; the outcome the agent reported is in the *Runs* tab. Board - *Work the board*: places a `RunBoard` command and shows what became of it. Release screen - *Release*: the version of the daemon that is running, the last release and the state of the tree, and a button that places a `Release` command; project settings - *How a release is conducted*: the order in words, and what installing the archive touches and what it leaves alone |
 | Event | `commands.updated`, published on every change |
 
 | Surface | Path |

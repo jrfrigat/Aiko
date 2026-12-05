@@ -789,6 +789,47 @@
                                 </FlareTimeline>
                             }
                         </FlareStack>
+                        @* The report an agent left for a finished command belongs beside the runs it
+                           followed, not in the panel that only asks for work. The command keeps its own
+                           identifier and state, so a failure is still readable after the panel stops
+                           listing it. *@
+                        @if (ClosedCardCommands.Count > 0)
+                        {
+                            <FlarePaper Elevation="0" Padding="FlareSpacing.Large" Square="true" Class="aiko-panel">
+                                <FlareStack Gap="FlareSpacing.Small">
+                                    <FlareStack Gap="FlareSpacing.XXSmall">
+                                        <FlareText Element="h3" Typo="TypographyScale.TitleSmall">
+                                            @Loc.Get("CommandOutcomesTitle")
+                                        </FlareText>
+                                        <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                                            @Loc.Get("CommandOutcomesHint")
+                                        </FlareText>
+                                    </FlareStack>
+                                    @foreach (var command in ClosedCardCommands)
+                                    {
+                                        var entry = command;
+                                        <FlareStack Gap="FlareSpacing.XXSmall">
+                                            <FlareStack Row="true" Align="FlareAlignItems.Center"
+                                                        Justify="FlareJustifyContent.SpaceBetween" Gap="FlareSpacing.XSmall">
+                                                <FlareStack Row="true" Align="FlareAlignItems.Center" Gap="FlareSpacing.XXSmall">
+                                                    <FlareText Element="span" Mono="true" Typo="TypographyScale.BodySmall">@entry.Id</FlareText>
+                                                    <FlareText Element="span" Typo="TypographyScale.BodySmall" Color="FlareColor.OnSurfaceVariant2">
+                                                        @CommandCaption(entry)
+                                                    </FlareText>
+                                                </FlareStack>
+                                                <span class="aiko-tag @CommandBadgeClass(entry)">@CommandStateCaption(entry)</span>
+                                            </FlareStack>
+                                            @if (entry.Message is { Length: > 0 } message)
+                                            {
+                                                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
+                                                    @message
+                                                </FlareText>
+                                            }
+                                        </FlareStack>
+                                    }
+                                </FlareStack>
+                            </FlarePaper>
+                        }
                     </ChildContent>
                 </FlareTab>
             </FlareTabs>
@@ -987,11 +1028,11 @@
                             @commandMessage
                         </FlareText>
                     }
-                    @* What was asked and what came of it: read from the queue itself, never from what this
-                       screen remembers, so a command another tab placed, or one an agent has just taken,
-                       shows here as it is. A closed command stays on the card with the message the agent
-                       left - otherwise a request that failed disappears and reads like one never placed. *@
-                    @foreach (var command in CardCommands)
+                    @* What is still asked for: read from the queue itself, never from what this screen
+                       remembers, so a command another tab placed, or one an agent has just taken, shows here
+                       as it is. A closed command and the report the agent left for it are in the Runs tab,
+                       beside the run they belong to - the panel itself stays about what is outstanding. *@
+                    @foreach (var command in OpenCardCommands)
                     {
                         var entry = command;
                         <FlareStack Gap="FlareSpacing.XXSmall">
@@ -1005,12 +1046,6 @@
                                 </FlareStack>
                                 <span class="aiko-tag @CommandBadgeClass(entry)">@CommandStateCaption(entry)</span>
                             </FlareStack>
-                            @if (entry.Message is { Length: > 0 } message)
-                            {
-                                <FlareText Element="span" Typo="TypographyScale.LabelSmall" Color="FlareColor.OnSurfaceVariant2">
-                                    @message
-                                </FlareText>
-                            }
                         </FlareStack>
                     }
                     @* The same request, said as the thing a person types: the block above places it in the
@@ -2542,6 +2577,14 @@
             ];
         }
     }
+
+    /// <summary>The commands still waiting for or held by an agent - what the command panel shows.</summary>
+    private IReadOnlyList<CardCommand> OpenCardCommands =>
+        [.. CardCommands.Where(command => command.IsOpen)];
+
+    /// <summary>The closed commands, newest first - the history the Runs tab carries with the runs.</summary>
+    private IReadOnlyList<CardCommand> ClosedCardCommands =>
+        [.. CardCommands.Where(command => !command.IsOpen)];
 
     /// <summary>Whether the selected action carries something the person has to write.</summary>
     private bool CommandNeedsText =>

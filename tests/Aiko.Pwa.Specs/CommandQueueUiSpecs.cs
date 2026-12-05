@@ -9,8 +9,8 @@ namespace Aiko.Pwa.Specs;
 /// The bug this pins: the panel was wired to the open half of the queue, so a command an agent had finished
 /// vanished from the card - with the message saying what it did or why it could not. A request that failed
 /// then looked exactly like one that was never placed, which is the opposite of what the card asks for
-/// ("the execution and the error are reflected on the card"). Both halves are checked here: the client has to
-/// read the whole queue, and the markup has to draw a closed command and its message.
+/// ("the execution and the error are reflected on the card"). The client reads the whole queue, the panel
+/// draws what is still outstanding, and the closed command keeps its message in the Runs tab.
 /// </remarks>
 public sealed class CommandQueueUiSpecs
 {
@@ -30,9 +30,11 @@ public sealed class CommandQueueUiSpecs
         var text = File.ReadAllText(Path.Combine(
             FindRepositoryRoot(), "src", "Aiko.Pwa", "Pages", "CardInspector.razor"));
 
-        // The list is the card's own commands, open ones first - the queue a person is watching - and then
-        // what already happened.
+        // The card reads its own commands and splits them: the panel asks for work, the Runs tab keeps the
+        // history. Both halves stay in the markup, so a failed request never disappears.
         Assert.Contains("private IReadOnlyList<CardCommand> CardCommands", text, StringComparison.Ordinal);
+        Assert.Contains("private IReadOnlyList<CardCommand> OpenCardCommands", text, StringComparison.Ordinal);
+        Assert.Contains("private IReadOnlyList<CardCommand> ClosedCardCommands", text, StringComparison.Ordinal);
         Assert.Contains("command.IsOpen", text, StringComparison.Ordinal);
 
         // Every state a command can be in has words, including the finished ones.
@@ -44,8 +46,17 @@ public sealed class CommandQueueUiSpecs
             Assert.Contains($"Loc.Get(\"{key}\")", text, StringComparison.Ordinal);
         }
 
-        // ...and the message the agent left is drawn, which is the half that was missing.
-        Assert.Contains("entry.Message", text, StringComparison.Ordinal);
+        // The panel that places a command no longer prints the agent's report ...
+        var panel = text.IndexOf("Loc.Get(\"CommandsTitle\")", StringComparison.Ordinal);
+        var panelEnd = text.IndexOf("</FlarePaper>", panel, StringComparison.Ordinal);
+        Assert.True(panel >= 0 && panelEnd > panel, "The command panel should stay in the markup.");
+        Assert.DoesNotContain("entry.Message", text[panel..panelEnd], StringComparison.Ordinal);
+
+        // ... it is drawn with the runs, which is where a person looks for what happened.
+        var runs = text.IndexOf("<FlareTab Label=\"@RunsTabLabel\">", StringComparison.Ordinal);
+        var runsEnd = text.IndexOf("</FlareTab>", runs, StringComparison.Ordinal);
+        Assert.True(runs >= 0 && runsEnd > runs, "The Runs tab should stay in the markup.");
+        Assert.Contains("entry.Message", text[runs..runsEnd], StringComparison.Ordinal);
     }
 
     [Fact]

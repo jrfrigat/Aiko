@@ -2509,7 +2509,7 @@
     <value>Command for an agent</value>
   </data>
   <data name="CommandsHint" xml:space="preserve">
-    <value>Aiko does not start agents, so the request waits in the project's queue until an agent runs and takes it - and the outcome the agent reports appears here.</value>
+    <value>Aiko does not start agents, so the request waits in the project's queue until an agent runs and takes it - and the outcome the agent reports appears in the Runs tab.</value>
   </data>
   <data name="CommandExamples" xml:space="preserve">
     <value>To run it in a terminal yourself</value>
@@ -2561,6 +2561,12 @@
   </data>
   <data name="CommandWithdrawn" xml:space="preserve">
     <value>withdrawn</value>
+  </data>
+  <data name="CommandOutcomesTitle" xml:space="preserve">
+    <value>Command outcomes</value>
+  </data>
+  <data name="CommandOutcomesHint" xml:space="preserve">
+    <value>What an agent reported after carrying out a request placed from this card.</value>
   </data>
   <data name="CommandStartHint" xml:space="preserve">
     <value>An agent will start stage '{0}' of this card.</value>

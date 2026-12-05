@@ -2509,7 +2509,7 @@
     <value>Команда агенту</value>
   </data>
   <data name="CommandsHint" xml:space="preserve">
-    <value>Aiko не запускает агентов, поэтому просьба ждёт в очереди проекта, пока агент не запустится и не заберёт её, — а его отчёт появляется здесь.</value>
+    <value>Aiko не запускает агентов, поэтому просьба ждёт в очереди проекта, пока агент не запустится и не заберёт её, — а его отчёт появляется во вкладке «Запуски».</value>
   </data>
   <data name="CommandExamples" xml:space="preserve">
     <value>Запустить самому в терминале</value>
@@ -2561,6 +2561,12 @@
   </data>
   <data name="CommandWithdrawn" xml:space="preserve">
     <value>отменена</value>
+  </data>
+  <data name="CommandOutcomesTitle" xml:space="preserve">
+    <value>Результаты команд</value>
+  </data>
+  <data name="CommandOutcomesHint" xml:space="preserve">
+    <value>Что агент сообщил после выполнения запроса, поставленного с этой карточки.</value>
   </data>
   <data name="CommandStartHint" xml:space="preserve">
     <value>Агент начнёт этап «{0}» этой карточки.</value>
