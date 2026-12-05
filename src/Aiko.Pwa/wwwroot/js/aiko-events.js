@@ -168,6 +168,9 @@ window.aikoPair = function () {
         if (response.ok) {
             history.replaceState(null, '', location.pathname + location.search);
             location.reload();
+        }
+    }).catch(function () {});
+};
 
 // Brings an element into view. A page asks for this when its own layout puts the answer below the click:
 // the project memory opens a document in an editor that sits under the whole document list, and a list of
@@ -186,10 +189,6 @@ window.aikoScrollToBottom = function (element) {
         return;
     }
     element.scrollTop = element.scrollHeight;
-};
-
-        }
-    }).catch(function () {});
 };
 
 if (location.hash.indexOf('pair=') >= 0) {

@@ -422,6 +422,40 @@ public sealed class RazorMarkupSpecs
     }
 
     [Fact]
+    public void The_log_scroll_helper_is_defined_outside_the_pairing_handler()
+    {
+        var script = File.ReadAllText(Path.Combine(
+            FindRepositoryRoot(), "src", "Aiko.Pwa", "wwwroot", "js", "aiko-events.js"));
+
+        // The live log calls this helper on every page load. It used to be defined inside the pairing
+        // handler, so every page without a pairing code never created it - and the Runs tab answered with
+        // "aikoScrollToBottom is not a function".
+        var pair = script.IndexOf("window.aikoPair = function", StringComparison.Ordinal);
+        Assert.True(pair >= 0, "The pairing handler should stay in the script.");
+        var bodyStart = script.IndexOf('{', pair);
+        var depth = 0;
+        var bodyEnd = -1;
+        for (var index = bodyStart; index < script.Length; index++)
+        {
+            if (script[index] == '{')
+            {
+                depth++;
+            }
+            else if (script[index] == '}' && --depth == 0)
+            {
+                bodyEnd = index;
+                break;
+            }
+        }
+
+        Assert.True(bodyEnd > bodyStart, "The pairing handler should close.");
+        var body = script[bodyStart..(bodyEnd + 1)];
+        Assert.DoesNotContain("aikoScrollToBottom", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("aikoScrollIntoView", body, StringComparison.Ordinal);
+        Assert.Contains("window.aikoScrollToBottom = function", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Launch_mode_is_edited_at_the_project_stage_and_installation_levels()
     {
         var root = FindRepositoryRoot();
