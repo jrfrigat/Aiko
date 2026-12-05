@@ -570,7 +570,16 @@ public class McpSpecs(AikoServerFixture fixture) : IClassFixture<AikoServerFixtu
         using var http = new HttpClient { BaseAddress = fixture.BaseUrl };
         using var placed = await http.PostAsJsonAsync(
             $"api/v1/projects/{fixture.ProjectId}/commands",
-            new { cardId, action = "Start", stageId = "backlog" });
+            new
+            {
+                cardId,
+                action = "Start",
+                stageId = "backlog",
+                // A name no configuration answers to: the dispatcher then leaves the command in the queue
+                // instead of starting a real agent inside the spec. This test is about the queue the MCP
+                // tools read, not about a launch.
+                agentAdapterId = "aiko-spec-no-agent"
+            });
         Assert.Equal(HttpStatusCode.Created, placed.StatusCode);
 
         // The queue a screen writes to is the same one an agent reads: without this the button would place

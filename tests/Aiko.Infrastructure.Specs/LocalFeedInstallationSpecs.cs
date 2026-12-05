@@ -1,8 +1,11 @@
 using System.IO.Compression;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using Aiko.Application.Installation;
 using Aiko.Infrastructure.Installation;
+using Aiko.Infrastructure.Storage;
 using Xunit;
 
 namespace Aiko.Infrastructure.Specs;
@@ -200,7 +203,7 @@ public sealed class LocalFeedInstallationSpecs
             // every client reads and an archive in the backups. None of it belongs to the release being
             // installed, and none of it may be written, moved or dropped by one.
             Directory.CreateDirectory(DataDirectory);
-            File.WriteAllText(Path.Combine(DataDirectory, "settings.json"), "{\"port\":24560}");
+            File.WriteAllText(Path.Combine(DataDirectory, "settings.json"), $"{{\"port\":{FindFreePort()}}}");
             File.WriteAllText(Path.Combine(DataDirectory, "app-settings.json"), "{\"priority\":{}}");
             // A token long enough to be a token: the access-token store replaces anything shorter than the
             // floor, and this spec is about an install and an update leaving the data alone - not about a
@@ -210,6 +213,32 @@ public sealed class LocalFeedInstallationSpecs
                 "the-access-token-0123456789abcdef0123456789");
             Directory.CreateDirectory(Path.Combine(DataDirectory, "backups"));
             File.WriteAllText(Path.Combine(DataDirectory, "backups", "aiko-20260101.zip"), "an archive");
+        }
+
+        /// <summary>
+        /// The port the installation believes its daemon listens on. It is this fixture's own: the product's
+        /// preferred port belongs to a real installation, and asking the daemon there to stop would exercise
+        /// the machine running the spec instead of the code under test.
+        /// </summary>
+        private static int FindFreePort()
+        {
+            while (true)
+            {
+                var probe = new TcpListener(IPAddress.Loopback, 0);
+                probe.Start();
+                try
+                {
+                    var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+                    if (port != DaemonEndpointConfiguration.PreferredPort)
+                    {
+                        return port;
+                    }
+                }
+                finally
+                {
+                    probe.Stop();
+                }
+            }
         }
 
         public string Root { get; }
