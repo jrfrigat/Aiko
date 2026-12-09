@@ -12,7 +12,7 @@
       Aiko never renders keep Material's numbers, and none of Material's CSS is loaded (the theme is
       its own style family with its own StyleAssets).
     -->
-    <PackageReference Include="Flare.Theme.MaterialDesign3Expressive" Version="0.65.1" Condition="'$(UseLocalFlare)' != 'true'" />
+    <PackageReference Include="Flare.Theme.MaterialDesign3Expressive" Version="0.66.1" Condition="'$(UseLocalFlare)' != 'true'" />
     <ProjectReference Include="$(FlareRoot)/src/Flare.Theme.MaterialDesign3Expressive/Flare.Theme.MaterialDesign3Expressive.csproj" Condition="'$(UseLocalFlare)' == 'true'" />
   </ItemGroup>
 
