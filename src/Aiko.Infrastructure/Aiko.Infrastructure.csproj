@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../Aiko.Application/Aiko.Application.csproj" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="Capastrum.Acp" Version="2.0.0" Condition="'$(UseLocalCapastrum)' != 'true'" />
     <PackageReference Include="Capastrum.Acp.ClaudeCode" Version="2.0.0" Condition="'$(UseLocalCapastrum)' != 'true'" />
     <ProjectReference Include="$(CapastrumRoot)/src/Capastrum.Acp/Capastrum.Acp.csproj" Condition="'$(UseLocalCapastrum)' == 'true'" />
